@@ -211,11 +211,11 @@ session_start();
 																				?>
                                                             <?php
 																					echo ' <tr>
-																					           <td>'.$rows['username'].'</td>
-																								<td>'.$rows['title'].'</td>
-																								<td>'.$rows['quantity'].'</td>
-																								<td>$'.$rows['price'].'</td>
-																								<td>'.$rows['address'].'</td>';
+																					           <td>'.admin_escape($rows['username']).'</td>
+																								<td>'.admin_escape($rows['title']).'</td>
+																								<td>'.admin_escape($rows['quantity']).'</td>
+																								<td>$'.admin_escape($rows['price']).'</td>
+																								<td>'.admin_escape($rows['address']).'</td>';
 																								?>
                                                             <?php 
 																			$status=$rows['status'];
@@ -246,7 +246,7 @@ session_start();
 																			} 
 																			?>
                                                             <?php																									
-																							echo '	<td>'.$rows['date'].'</td>';
+																							echo '	<td>'.admin_escape($rows['date']).'</td>';
 																							?>
                                                             <td>
                                                                 <form method="post" action="delete_orders.php" onsubmit="return confirm('Delete this order?');" style="display:inline"><input type="hidden" name="order_del" value="<?php echo (int) $rows['o_id']; ?>"><?php echo admin_csrf_input(); ?><button type="submit" class="btn btn-danger btn-flat btn-addon btn-xs m-b-10" aria-label="Delete order"><i class="fa fa-trash-o" style="font-size:16px"></i></button></form>
