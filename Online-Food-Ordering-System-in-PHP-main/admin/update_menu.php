@@ -9,92 +9,68 @@
                 <?php
 include("../connection/connect.php");
 error_reporting(0);
-session_start();
+// auth_guard.php initializes the hardened admin session.
 
 
 
 
-if(isset($_POST['submit']))           //if upload btn is pressed
-{
-	
-			
-		
-			
-		  
-		
-		
-		if(empty($_POST['d_name'])||empty($_POST['about'])||$_POST['price']==''||$_POST['res_name']=='')
-		{	
-											$error = 	'<div class="alert alert-danger alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																<strong>All fields Must be Fillup!</strong>
-															</div>';
-									
-		
-								
-		}
-	else
-		{
-		
-				$fname = $_FILES['file']['name'];
-								$temp = $_FILES['file']['tmp_name'];
-								$fsize = $_FILES['file']['size'];
-								$extension = explode('.',$fname);
-								$extension = strtolower(end($extension));  
-								$fnew = uniqid().'.'.$extension;
-   
-								$store = "Res_img/dishes/".basename($fnew);                     
-	
-					if($extension == 'jpg'||$extension == 'png'||$extension == 'gif' )
-					{        
-									if($fsize>=1000000)
-										{
-		
-		
-												$error = 	'<div class="alert alert-danger alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																<strong>Max Image Size is 1024kb!</strong> Try different Image.
-															</div>';
-	   
-										}
-		
-									else
-										{
-												
-												
-												
-				                                 
-												$sql = "update dishes set rs_id='$_POST[res_name]',title='$_POST[d_name]',slogan='$_POST[about]',price='$_POST[price]',img='$fnew' where d_id='$_GET[menu_upd]'";
-												mysqli_query($db, $sql); 
-												move_uploaded_file($temp, $store);
-			  
-													$success = 	'<div class="alert alert-success alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																<strong>Record Updated!</strong>
-															</div>';
-                
-	
-										}
-					}
-					              
-	   
-	   
-	   }
-
-
-
-	
-	
-	
-
+$menuId = filter_input(INPUT_GET, 'menu_upd', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+if (!$menuId) {
+    http_response_code(400);
+    exit('Invalid menu identifier.');
 }
-
-
-
-
-
-
-
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit'])) {
+    admin_require_csrf_post();
+    $restaurantId = filter_input(INPUT_POST, 'res_name', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    $title = trim((string) ($_POST['d_name'] ?? ''));
+    $description = trim((string) ($_POST['about'] ?? ''));
+    $priceInput = trim((string) ($_POST['price'] ?? ''));
+    if (!$restaurantId || $title === '' || mb_strlen($title) > 150 || mb_strlen($description) > 500 ||
+        !is_numeric($priceInput) || (float) $priceInput < 0 || (float) $priceInput > 9999999) {
+        $error = '<div class="alert alert-danger">Enter valid dish details and a non-negative price.</div>';
+    } else {
+        $lookup = mysqli_prepare($db, 'SELECT img FROM dishes WHERE d_id = ? LIMIT 1');
+        mysqli_stmt_bind_param($lookup, 'i', $menuId);
+        mysqli_stmt_execute($lookup);
+        $lookupResult = mysqli_stmt_get_result($lookup);
+        $existing = $lookupResult ? mysqli_fetch_assoc($lookupResult) : null;
+        mysqli_stmt_close($lookup);
+        if (!$existing) {
+            http_response_code(404);
+            exit('Dish not found.');
+        }
+        $image = (string) $existing['img'];
+        $newImage = null;
+        $uploadError = $_FILES['file']['error'] ?? UPLOAD_ERR_NO_FILE;
+        if ($uploadError !== UPLOAD_ERR_NO_FILE) {
+            $newImage = admin_store_image($_FILES['file'], __DIR__ . '/Res_img/dishes');
+            if ($newImage === null) {
+                $error = '<div class="alert alert-danger">Upload a valid JPG, PNG or GIF image up to 1 MB.</div>';
+            } else {
+                $image = $newImage;
+            }
+        }
+        if (!isset($error)) {
+            $stmt = mysqli_prepare($db, 'UPDATE dishes SET rs_id = ?, title = ?, slogan = ?, price = ?, img = ? WHERE d_id = ?');
+            if (!$stmt) {
+                if ($newImage !== null) @unlink(__DIR__ . '/Res_img/dishes/' . $newImage);
+                error_log('Dish update prepare failed: ' . mysqli_error($db));
+                $error = '<div class="alert alert-danger">Unable to update the dish. Please try again.</div>';
+            } else {
+                $price = (float) $priceInput;
+                mysqli_stmt_bind_param($stmt, 'issdsi', $restaurantId, $title, $description, $price, $image, $menuId);
+                if (mysqli_stmt_execute($stmt)) {
+                    $success = '<div class="alert alert-success">Dish updated successfully.</div>';
+                } else {
+                    if ($newImage !== null) @unlink(__DIR__ . '/Res_img/dishes/' . $newImage);
+                    error_log('Dish update failed: ' . mysqli_stmt_error($stmt));
+                    $error = '<div class="alert alert-danger">Unable to update the dish. Please try again.</div>';
+                }
+                mysqli_stmt_close($stmt);
+            }
+        }
+    }
+}
 
 ?>
                 <!-- /*!
@@ -235,11 +211,17 @@ if(isset($_POST['submit']))           //if upload btn is pressed
                                         </div>
                                         <div class="card-body">
                                             <form action='' method='post' enctype="multipart/form-data">
+                                        <?php echo admin_csrf_input(); ?>
                                                 <div class="form-body">
-                                                    <?php $qml ="select * from dishes where d_id='$_GET[menu_upd]'";
-													$rest=mysqli_query($db, $qml); 
-													$roww=mysqli_fetch_array($rest);
-														?>
+                                                    <?php
+                                                                $lookup = mysqli_prepare($db, 'SELECT * FROM dishes WHERE d_id = ? LIMIT 1');
+                                                                mysqli_stmt_bind_param($lookup, 'i', $menuId);
+                                                                mysqli_stmt_execute($lookup);
+                                                                $lookupResult = mysqli_stmt_get_result($lookup);
+                                                                $roww = $lookupResult ? mysqli_fetch_assoc($lookupResult) : null;
+                                                                mysqli_stmt_close($lookup);
+                                                                if (!$roww) { http_response_code(404); exit('Dish not found.'); }
+                                                            ?>
                                                     <hr>
                                                     <div class="row p-t-20">
                                                         <div class="col-md-6">
