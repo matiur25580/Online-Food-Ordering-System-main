@@ -71,3 +71,10 @@ function admin_store_image(array $upload, string $directory): ?string
     }
     return $filename;
 }
+
+
+/** Encode database values before rendering them in HTML text or attributes. */
+function admin_escape($value): string
+{
+    return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
