@@ -8,7 +8,12 @@ if (!is_string($action) || !in_array($action, $allowedActions, true)) {
 }
 
 if ($action === 'check') {
-    header('Location: checkout.php');
+    $restaurantId = filter_input(INPUT_GET, 'res_id', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if (!$restaurantId) {
+        http_response_code(400);
+        exit('Invalid restaurant reference.');
+    }
+    header('Location: checkout.php?res_id=' . $restaurantId);
     exit;
 }
 
