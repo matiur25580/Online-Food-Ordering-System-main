@@ -9,107 +9,50 @@
                 <?php
 include("../connection/connect.php");
 error_reporting(0);
-session_start();
+// auth_guard.php initializes the hardened admin session.
 
 
 
 
-if(isset($_POST['submit']))          
-{
-	
-			
-		
-			
-		  
-		
-		
-		if(empty($_POST['c_name'])||empty($_POST['res_name'])||$_POST['email']==''||$_POST['phone']==''||$_POST['url']==''||$_POST['o_hr']==''||$_POST['c_hr']==''||$_POST['o_days']==''||$_POST['address']=='')
-		{	
-											$error = 	'<div class="alert alert-danger alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																<strong>All fields Must be Fillup!</strong>
-															</div>';
-									
-		
-								
-		}
-	else
-		{
-		
-				$fname = $_FILES['file']['name'];
-								$temp = $_FILES['file']['tmp_name'];
-								$fsize = $_FILES['file']['size'];
-								$extension = explode('.',$fname);
-								$extension = strtolower(end($extension));  
-								$fnew = uniqid().'.'.$extension;
-   
-								$store = "Res_img/".basename($fnew);                      
-	
-					if($extension == 'jpg'||$extension == 'png'||$extension == 'gif' )
-					{        
-									if($fsize>=1000000)
-										{
-		
-		
-												$error = 	'<div class="alert alert-danger alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																<strong>Max Image Size is 1024kb!</strong> Try different Image.
-															</div>';
-	   
-										}
-		
-									else
-										{
-												
-												
-												$res_name=$_POST['res_name'];
-				                                 
-												$sql = "INSERT INTO restaurant(c_id,title,email,phone,url,o_hr,c_hr,o_days,address,image) VALUE('".$_POST['c_name']."','".$res_name."','".$_POST['email']."','".$_POST['phone']."','".$_POST['url']."','".$_POST['o_hr']."','".$_POST['c_hr']."','".$_POST['o_days']."','".$_POST['address']."','".$fnew."')";  // store the submited data ino the database :images
-												mysqli_query($db, $sql); 
-												move_uploaded_file($temp, $store);
-			  
-													$success = 	'<div class="alert alert-success alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																 New Restaurant Added Successfully.
-															</div>';
-                
-	
-										}
-					}
-					elseif($extension == '')
-					{
-						$error = 	'<div class="alert alert-danger alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																<strong>select image</strong>
-															</div>';
-					}
-					else{
-					
-											$error = 	'<div class="alert alert-danger alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																<strong>invalid extension!</strong>png, jpg, Gif are accepted.
-															</div>';
-						
-	   
-						}               
-	   
-	   
-	   }
-
-
-
-	
-	
-	
-
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit'])) {
+    admin_require_csrf_post();
+    $categoryId = filter_input(INPUT_POST, 'c_name', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    $title = trim((string) ($_POST['res_name'] ?? ''));
+    $email = trim((string) ($_POST['email'] ?? ''));
+    $phone = trim((string) ($_POST['phone'] ?? ''));
+    $url = trim((string) ($_POST['url'] ?? ''));
+    $opening = trim((string) ($_POST['o_hr'] ?? ''));
+    $closing = trim((string) ($_POST['c_hr'] ?? ''));
+    $days = trim((string) ($_POST['o_days'] ?? ''));
+    $address = trim((string) ($_POST['address'] ?? ''));
+    if (!$categoryId || $title === '' || mb_strlen($title) > 150 || !filter_var($email, FILTER_VALIDATE_EMAIL) ||
+        $phone === '' || mb_strlen($phone) > 30 || !filter_var($url, FILTER_VALIDATE_URL) ||
+        $opening === '' || $closing === '' || $days === '' || $address === '' || mb_strlen($address) > 500) {
+        $error = '<div class="alert alert-danger">Enter valid restaurant details.</div>';
+    } else {
+        $image = admin_store_image($_FILES['file'] ?? [], __DIR__ . '/Res_img');
+        if ($image === null) {
+            $error = '<div class="alert alert-danger">Upload a valid JPG, PNG or GIF image up to 1 MB.</div>';
+        } else {
+            $stmt = mysqli_prepare($db, 'INSERT INTO restaurant (c_id, title, email, phone, url, o_hr, c_hr, o_days, address, image) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+            if (!$stmt) {
+                @unlink(__DIR__ . '/Res_img/' . $image);
+                error_log('Restaurant insert prepare failed: ' . mysqli_error($db));
+                $error = '<div class="alert alert-danger">Unable to save the restaurant. Please try again.</div>';
+            } else {
+                mysqli_stmt_bind_param($stmt, 'isssssssss', $categoryId, $title, $email, $phone, $url, $opening, $closing, $days, $address, $image);
+                if (mysqli_stmt_execute($stmt)) {
+                    $success = '<div class="alert alert-success">New restaurant added successfully.</div>';
+                } else {
+                    @unlink(__DIR__ . '/Res_img/' . $image);
+                    error_log('Restaurant insert failed: ' . mysqli_stmt_error($stmt));
+                    $error = '<div class="alert alert-danger">Unable to save the restaurant. Please try again.</div>';
+                }
+                mysqli_stmt_close($stmt);
+            }
+        }
+    }
 }
-
-
-
-
-
-
-
 
 ?>
                 <!-- /*!
@@ -287,6 +230,7 @@ if(isset($_POST['submit']))
                                         </div>
                                         <div class="card-body">
                                             <form action='' method='post' enctype="multipart/form-data">
+                                        <?php echo admin_csrf_input(); ?>
                                                 <div class="form-body">
 
                                                     <hr>
