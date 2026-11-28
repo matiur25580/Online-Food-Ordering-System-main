@@ -72,7 +72,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 ?>
 <!DOCTYPE html>
 <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
-<!DOCTYPE html>
 <html lang="en">
 
 <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
