@@ -9,107 +9,73 @@
                 <?php
 include("../connection/connect.php");
 error_reporting(0);
-session_start();
+// auth_guard.php initializes the hardened admin session.
 
 
 
 
-if(isset($_POST['submit']))        
-{
-	
-			
-		
-			
-		  
-		
-		
-		if(empty($_POST['c_name'])||empty($_POST['res_name'])||$_POST['email']==''||$_POST['phone']==''||$_POST['url']==''||$_POST['o_hr']==''||$_POST['c_hr']==''||$_POST['o_days']==''||$_POST['address']=='')
-		{	
-											$error = 	'<div class="alert alert-danger alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																<strong>All fields Must be Fillup!</strong>
-															</div>';
-									
-		
-								
-		}
-	else
-		{
-		
-				$fname = $_FILES['file']['name'];
-								$temp = $_FILES['file']['tmp_name'];
-								$fsize = $_FILES['file']['size'];
-								$extension = explode('.',$fname);
-								$extension = strtolower(end($extension));  
-								$fnew = uniqid().'.'.$extension;
-   
-								$store = "Res_img/".basename($fnew);                   
-	
-					if($extension == 'jpg'||$extension == 'png'||$extension == 'gif' )
-					{        
-									if($fsize>=1000000)
-										{
-		
-		
-												$error = 	'<div class="alert alert-danger alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																<strong>Max Image Size is 1024kb!</strong> Try different Image.
-															</div>';
-	   
-										}
-		
-									else
-										{
-												
-												
-												$res_name=$_POST['res_name'];
-				                                 
-												$sql = "update restaurant set c_id='$_POST[c_name]', title='$res_name',email='$_POST[email]',phone='$_POST[phone]',url='$_POST[url]',o_hr='$_POST[o_hr]',c_hr='$_POST[c_hr]',o_days='$_POST[o_days]',address='$_POST[address]',image='$fnew' where rs_id='$_GET[res_upd]' ";  // store the submited data ino the database :images												mysqli_query($db, $sql); 
-													mysqli_query($db, $sql); 
-												move_uploaded_file($temp, $store);
-			  
-													$success = 	'<div class="alert alert-success alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																<strong>Record Updated!</strong>.
-															</div>';
-                
-	
-										}
-					}
-					elseif($extension == '')
-					{
-						$error = 	'<div class="alert alert-danger alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																<strong>select image</strong>
-															</div>';
-					}
-					else{
-					
-											$error = 	'<div class="alert alert-danger alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																<strong>invalid extension!</strong>png, jpg, Gif are accepted.
-															</div>';
-						
-	   
-						}               
-	   
-	   
-	   }
-
-
-
-	
-	
-	
-
+$restaurantId = filter_input(INPUT_GET, 'res_upd', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+if (!$restaurantId) {
+    http_response_code(400);
+    exit('Invalid restaurant identifier.');
 }
-
-
-
-
-
-
-
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit'])) {
+    admin_require_csrf_post();
+    $categoryId = filter_input(INPUT_POST, 'c_name', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    $title = trim((string) ($_POST['res_name'] ?? ''));
+    $email = trim((string) ($_POST['email'] ?? ''));
+    $phone = trim((string) ($_POST['phone'] ?? ''));
+    $url = trim((string) ($_POST['url'] ?? ''));
+    $opening = trim((string) ($_POST['o_hr'] ?? ''));
+    $closing = trim((string) ($_POST['c_hr'] ?? ''));
+    $days = trim((string) ($_POST['o_days'] ?? ''));
+    $address = trim((string) ($_POST['address'] ?? ''));
+    if (!$categoryId || $title === '' || mb_strlen($title) > 150 || !filter_var($email, FILTER_VALIDATE_EMAIL) ||
+        $phone === '' || mb_strlen($phone) > 30 || !filter_var($url, FILTER_VALIDATE_URL) ||
+        $opening === '' || $closing === '' || $days === '' || $address === '' || mb_strlen($address) > 500) {
+        $error = '<div class="alert alert-danger">Enter valid restaurant details.</div>';
+    } else {
+        $lookup = mysqli_prepare($db, 'SELECT image FROM restaurant WHERE rs_id = ? LIMIT 1');
+        mysqli_stmt_bind_param($lookup, 'i', $restaurantId);
+        mysqli_stmt_execute($lookup);
+        $lookupResult = mysqli_stmt_get_result($lookup);
+        $existing = $lookupResult ? mysqli_fetch_assoc($lookupResult) : null;
+        mysqli_stmt_close($lookup);
+        if (!$existing) {
+            http_response_code(404);
+            exit('Restaurant not found.');
+        }
+        $image = (string) $existing['image'];
+        $newImage = null;
+        $uploadError = $_FILES['file']['error'] ?? UPLOAD_ERR_NO_FILE;
+        if ($uploadError !== UPLOAD_ERR_NO_FILE) {
+            $newImage = admin_store_image($_FILES['file'], __DIR__ . '/Res_img');
+            if ($newImage === null) {
+                $error = '<div class="alert alert-danger">Upload a valid JPG, PNG or GIF image up to 1 MB.</div>';
+            } else {
+                $image = $newImage;
+            }
+        }
+        if (!isset($error)) {
+            $stmt = mysqli_prepare($db, 'UPDATE restaurant SET c_id = ?, title = ?, email = ?, phone = ?, url = ?, o_hr = ?, c_hr = ?, o_days = ?, address = ?, image = ? WHERE rs_id = ?');
+            if (!$stmt) {
+                if ($newImage !== null) @unlink(__DIR__ . '/Res_img/' . $newImage);
+                error_log('Restaurant update prepare failed: ' . mysqli_error($db));
+                $error = '<div class="alert alert-danger">Unable to update the restaurant. Please try again.</div>';
+            } else {
+                mysqli_stmt_bind_param($stmt, 'isssssssssi', $categoryId, $title, $email, $phone, $url, $opening, $closing, $days, $address, $image, $restaurantId);
+                if (mysqli_stmt_execute($stmt)) {
+                    $success = '<div class="alert alert-success">Restaurant updated successfully.</div>';
+                } else {
+                    if ($newImage !== null) @unlink(__DIR__ . '/Res_img/' . $newImage);
+                    error_log('Restaurant update failed: ' . mysqli_stmt_error($stmt));
+                    $error = '<div class="alert alert-danger">Unable to update the restaurant. Please try again.</div>';
+                }
+                mysqli_stmt_close($stmt);
+            }
+        }
+    }
+}
 
 ?>
                 <!-- /*!
@@ -314,10 +280,17 @@ if(isset($_POST['submit']))
 
                                         <div class="card-body">
                                             <form action='' method='post' enctype="multipart/form-data">
+                                        <?php echo admin_csrf_input(); ?>
                                                 <div class="form-body">
-                                                    <?php $ssql ="select * from restaurant where rs_id='$_GET[res_upd]'";
-													$res=mysqli_query($db, $ssql); 
-													$row=mysqli_fetch_array($res);?>
+                                                    <?php
+                                                                $lookup = mysqli_prepare($db, 'SELECT * FROM restaurant WHERE rs_id = ? LIMIT 1');
+                                                                mysqli_stmt_bind_param($lookup, 'i', $restaurantId);
+                                                                mysqli_stmt_execute($lookup);
+                                                                $lookupResult = mysqli_stmt_get_result($lookup);
+                                                                $row = $lookupResult ? mysqli_fetch_assoc($lookupResult) : null;
+                                                                mysqli_stmt_close($lookup);
+                                                                if (!$row) { http_response_code(404); exit('Restaurant not found.'); }
+                                                            ?>
                                                     <hr>
                                                     <div class="row p-t-20">
                                                         <div class="col-md-6">
