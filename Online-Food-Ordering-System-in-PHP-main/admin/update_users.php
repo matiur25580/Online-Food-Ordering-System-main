@@ -32,6 +32,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     elseif (!preg_match('/^[0-9+() .-]{7,20}$/', $phone)) $error = 'Please enter a valid phone number.';
     elseif ($newPassword !== '' && strlen($newPassword) < 12) $error = 'A new password must contain at least 12 characters. Leave it blank to keep the current password.';
     else {
+        $update = false;
         if ($newPassword === '') {
             $update = mysqli_prepare($db, 'UPDATE users SET username = ?, f_name = ?, l_name = ?, email = ?, phone = ? WHERE u_id = ?');
             if ($update) mysqli_stmt_bind_param($update, 'sssssi', $username, $firstName, $lastName, $email, $phone, $userId);
