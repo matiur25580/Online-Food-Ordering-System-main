@@ -9,35 +9,37 @@
                 <?php
 include("../connection/connect.php");
 error_reporting(0);
-session_start();
+// auth_guard.php has already started the hardened admin session.
 
 
-if(isset($_POST['submit'] ))
-{
-    if(empty($_POST['c_name']))
-		{
-			$error = '<div class="alert alert-danger alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																<strong>field Required!</strong>
-															</div>';
-		}
-	else
-	{
-		
-	
-	
-	
-       
-	
-	$mql = "update res_category set c_name ='$_POST[c_name]' where c_id='$_GET[cat_upd]'";
-	mysqli_query($db, $mql);
-			$success = 	'<div class="alert alert-success alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																<strong>Updated!</strong> Successfully.</br></div>';
-	
-    
-	}
+$categoryId = filter_input(INPUT_GET, 'cat_upd', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+if (!$categoryId) {
+    http_response_code(400);
+    exit('Invalid category identifier.');
+}
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit'])) {
+    admin_require_csrf_post();
+    $categoryName = trim((string) ($_POST['c_name'] ?? ''));
+
+    if ($categoryName === '' || mb_strlen($categoryName) > 100) {
+        $error = '<div class="alert alert-danger">Enter a category name of 1–100 characters.</div>';
+    } else {
+        $update = mysqli_prepare($db, 'UPDATE res_category SET c_name = ? WHERE c_id = ?');
+        if (!$update) {
+            error_log('Category update prepare failed: ' . mysqli_error($db));
+            $error = '<div class="alert alert-danger">Unable to update the category. Please try again.</div>';
+        } else {
+            mysqli_stmt_bind_param($update, 'si', $categoryName, $categoryId);
+            if (mysqli_stmt_execute($update) && mysqli_stmt_affected_rows($update) >= 0) {
+                $success = '<div class="alert alert-success">Category updated successfully.</div>';
+            } else {
+                error_log('Category update failed: ' . mysqli_stmt_error($update));
+                $error = '<div class="alert alert-danger">Unable to update the category. Please try again.</div>';
+            }
+            mysqli_stmt_close($update);
+        }
+    }
 }
 
 
@@ -375,7 +377,7 @@ if(isset($_POST['submit'] ))
                                                     <h4 class="m-b-0 text-white">Update Restaurant Category</h4>
                                                 </div>
                                                 <div class="card-body">
-                                                    <form action='' method='post'>
+                                                    <form action='' method='post'>\n                                        <?php echo admin_csrf_input(); ?>
                                                         <div class="form-body">
                                                             <?php $ssql ="select * from res_category where c_id='$_GET[cat_upd]'";
 													$res=mysqli_query($db, $ssql); 
