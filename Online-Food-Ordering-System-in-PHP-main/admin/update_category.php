@@ -9,35 +9,37 @@
                 <?php
 include("../connection/connect.php");
 error_reporting(0);
-session_start();
+// auth_guard.php has already started the hardened admin session.
 
 
-if(isset($_POST['submit'] ))
-{
-    if(empty($_POST['c_name']))
-		{
-			$error = '<div class="alert alert-danger alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																<strong>field Required!</strong>
-															</div>';
-		}
-	else
-	{
-		
-	
-	
-	
-       
-	
-	$mql = "update res_category set c_name ='$_POST[c_name]' where c_id='$_GET[cat_upd]'";
-	mysqli_query($db, $mql);
-			$success = 	'<div class="alert alert-success alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																<strong>Updated!</strong> Successfully.</br></div>';
-	
-    
-	}
+$categoryId = filter_input(INPUT_GET, 'cat_upd', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+if (!$categoryId) {
+    http_response_code(400);
+    exit('Invalid category identifier.');
+}
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit'])) {
+    admin_require_csrf_post();
+    $categoryName = trim((string) ($_POST['c_name'] ?? ''));
+
+    if ($categoryName === '' || mb_strlen($categoryName) > 100) {
+        $error = '<div class="alert alert-danger">Enter a category name of 1–100 characters.</div>';
+    } else {
+        $update = mysqli_prepare($db, 'UPDATE res_category SET c_name = ? WHERE c_id = ?');
+        if (!$update) {
+            error_log('Category update prepare failed: ' . mysqli_error($db));
+            $error = '<div class="alert alert-danger">Unable to update the category. Please try again.</div>';
+        } else {
+            mysqli_stmt_bind_param($update, 'si', $categoryName, $categoryId);
+            if (mysqli_stmt_execute($update) && mysqli_stmt_affected_rows($update) >= 0) {
+                $success = '<div class="alert alert-success">Category updated successfully.</div>';
+            } else {
+                error_log('Category update failed: ' . mysqli_stmt_error($update));
+                $error = '<div class="alert alert-danger">Unable to update the category. Please try again.</div>';
+            }
+            mysqli_stmt_close($update);
+        }
+    }
 }
 
 
@@ -376,16 +378,26 @@ if(isset($_POST['submit'] ))
                                                 </div>
                                                 <div class="card-body">
                                                     <form action='' method='post'>
+                                        <?php echo admin_csrf_input(); ?>
                                                         <div class="form-body">
-                                                            <?php $ssql ="select * from res_category where c_id='$_GET[cat_upd]'";
-													$res=mysqli_query($db, $ssql); 
-													$row=mysqli_fetch_array($res);?>
+                                                            <?php
+                                                                $lookup = mysqli_prepare($db, 'SELECT c_name FROM res_category WHERE c_id = ? LIMIT 1');
+                                                                mysqli_stmt_bind_param($lookup, 'i', $categoryId);
+                                                                mysqli_stmt_execute($lookup);
+                                                                $lookupResult = mysqli_stmt_get_result($lookup);
+                                                                $row = $lookupResult ? mysqli_fetch_assoc($lookupResult) : null;
+                                                                mysqli_stmt_close($lookup);
+                                                                if (!$row) {
+                                                                    http_response_code(404);
+                                                                    exit('Category not found.');
+                                                                }
+                                                            ?>
                                                             <hr>
                                                             <div class="row p-t-20">
                                                                 <div class="col-md-12">
                                                                     <div class="form-group">
                                                                         <label class="control-label">Category</label>
-                                                                        <input type="text" name="c_name" value="<?php echo $row['c_name'];  ?>" class="form-control" placeholder="Category Name">
+                                                                        <input type="text" name="c_name" value="<?php echo htmlspecialchars((string) $row['c_name'], ENT_QUOTES, 'UTF-8'); ?>" class="form-control" placeholder="Category Name">
                                                                     </div>
                                                                 </div>
 

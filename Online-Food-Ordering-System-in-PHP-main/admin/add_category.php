@@ -9,44 +9,47 @@
 <?php
 include("../connection/connect.php");
 error_reporting(0);
-session_start();
+// auth_guard.php has already started the hardened admin session.
 
 
-if(isset($_POST['submit'] ))
-{
-    if(empty($_POST['c_name']))
-		{
-			$error = '<div class="alert alert-danger alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																<strong>field Required!</strong>
-															</div>';
-		}
-	else
-	{
-		
-	$check_cat= mysqli_query($db, "SELECT c_name FROM res_category where c_name = '".$_POST['c_name']."' ");
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit'])) {
+    admin_require_csrf_post();
+    $categoryName = trim((string) ($_POST['c_name'] ?? ''));
 
-	
-	
-	if(mysqli_num_rows($check_cat) > 0)
-     {
-    	$error = '<div class="alert alert-danger alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																<strong>Category already exist!</strong>
-															</div>';
-     }
-	else{
-       
-	
-	$mql = "INSERT INTO res_category(c_name) VALUES('".$_POST['c_name']."')";
-	mysqli_query($db, $mql);
-			$success = 	'<div class="alert alert-success alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																New Category Added Successfully.</br></div>';
-	
+    if ($categoryName === '' || mb_strlen($categoryName) > 100) {
+        $error = '<div class="alert alert-danger">Enter a category name of 1–100 characters.</div>';
+    } else {
+        $check = mysqli_prepare($db, 'SELECT c_id FROM res_category WHERE c_name = ? LIMIT 1');
+        if (!$check) {
+            error_log('Category lookup prepare failed: ' . mysqli_error($db));
+            $error = '<div class="alert alert-danger">Unable to save the category. Please try again.</div>';
+        } else {
+            mysqli_stmt_bind_param($check, 's', $categoryName);
+            mysqli_stmt_execute($check);
+            $result = mysqli_stmt_get_result($check);
+            $exists = $result && mysqli_fetch_assoc($result);
+            mysqli_stmt_close($check);
+
+            if ($exists) {
+                $error = '<div class="alert alert-danger">Category already exists.</div>';
+            } else {
+                $insert = mysqli_prepare($db, 'INSERT INTO res_category (c_name) VALUES (?)');
+                if (!$insert) {
+                    error_log('Category insert prepare failed: ' . mysqli_error($db));
+                    $error = '<div class="alert alert-danger">Unable to save the category. Please try again.</div>';
+                } else {
+                    mysqli_stmt_bind_param($insert, 's', $categoryName);
+                    if (mysqli_stmt_execute($insert)) {
+                        $success = '<div class="alert alert-success">New category added successfully.</div>';
+                    } else {
+                        error_log('Category insert failed: ' . mysqli_stmt_error($insert));
+                        $error = '<div class="alert alert-danger">Unable to save the category. Please try again.</div>';
+                    }
+                    mysqli_stmt_close($insert);
+                }
+            }
+        }
     }
-	}
-
 }
 
 
@@ -197,6 +200,7 @@ if(isset($_POST['submit'] ))
                                     <h4 class="m-b-0 text-white">Add Restaurant Category</h4>
                                 </div>
                                 <form action='' method='post'>
+                                        <?php echo admin_csrf_input(); ?>
                                     <div class="form-body">
                                         <!-- /*!
 * Author Name: Matiur Rahaman.
