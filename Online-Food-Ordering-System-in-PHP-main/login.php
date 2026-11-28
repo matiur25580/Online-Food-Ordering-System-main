@@ -2,6 +2,7 @@
 require_once __DIR__ . '/connection/session.php';
 require_once __DIR__ . '/connection/connect.php';
 $loginMessage = '';
+$success = '';
 $loginCsrfToken = app_csrf_token();
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     app_require_csrf_post();
@@ -51,8 +52,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     }
 }
 ?>
-<!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
+<!DOCTYPE html>
+<!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
 <!DOCTYPE html>
 <html lang="en">
 
@@ -74,10 +75,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     }
     </style>
 
-    <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
     <link href="css/bootstrap.min.css" rel="stylesheet">
     <link href="css/font-awesome.min.css" rel="stylesheet">
     <link href="css/animsition.min.css" rel="stylesheet">
@@ -85,9 +84,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     <link href="css/style.css" rel="stylesheet">
 
 </head>
-<!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
+<!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
 <body>
     <header id="header" class="header-scroll top-header headrom">
         <nav class="navbar navbar-dark">
@@ -114,10 +111,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 							}
 
 						?>
-                        <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-                    </ul>
+                        <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+</ul>
                 </div>
             </div>
         </nav>
@@ -126,10 +121,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
         
 
-        <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-        <div class="pen-title">
+        <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+<div class="pen-title">
             < </div>
 
                 <div class="module form-module">
@@ -153,11 +146,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 <script src='http://cdnjs.cloudflare.com/ajax/libs/jquery/2.1.3/jquery.min.js'></script>
 
 
-                <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-
-                <div class="container-fluid pt-3">
+                <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+<div class="container-fluid pt-3">
                     <p></p>
                 </div>
 
@@ -165,10 +155,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
                 <?php include "include/footer.php" ?>
 
-                <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-
+                <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
 </body>
 
 </html>
