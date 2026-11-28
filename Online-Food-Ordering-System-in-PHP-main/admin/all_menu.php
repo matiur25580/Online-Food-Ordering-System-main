@@ -218,15 +218,15 @@ session_start();
 																				$fetch=mysqli_fetch_array($newquery);
 																				
 																				
-																					echo '<tr><td>'.$fetch['title'].'</td>
+																					echo '<tr><td>'.admin_escape($fetch['title']).'</td>
 																					
-																								<td>'.$rows['title'].'</td>
-																								<td>'.$rows['slogan'].'</td>
-																								<td>$'.$rows['price'].'</td>
+																								<td>'.admin_escape($rows['title']).'</td>
+																								<td>'.admin_escape($rows['slogan']).'</td>
+																								<td>$'.admin_escape($rows['price']).'</td>
 																								
 																								
 																								<td><div class="col-md-3 col-lg-8 m-b-10">
-																								<center><img src="Res_img/dishes/'.$rows['img'].'" class="img-responsive  radius" style="max-height:100px;max-width:150px;" /></center>
+																								<center><img src="Res_img/dishes/'.admin_escape($rows['img']).'" class="img-responsive  radius" style="max-height:100px;max-width:150px;" /></center>
 																								</div></td>
 																								
 																							
