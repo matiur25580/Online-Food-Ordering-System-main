@@ -9,107 +9,45 @@
                 <?php
 include("../connection/connect.php");
 error_reporting(0);
-session_start();
+// auth_guard.php initializes the hardened admin session.
 
 
 
 
-if(isset($_POST['submit']))          
-{
-	
-			
-		
-			
-		  
-		
-		
-		if(empty($_POST['d_name'])||empty($_POST['about'])||$_POST['price']==''||$_POST['res_name']=='')
-		{	
-											$error = 	'<div class="alert alert-danger alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																<strong>All fields Must be Fillup!</strong>
-															</div>';
-									
-		
-								
-		}
-	else
-		{
-		
-				$fname = $_FILES['file']['name'];
-								$temp = $_FILES['file']['tmp_name'];
-								$fsize = $_FILES['file']['size'];
-								$extension = explode('.',$fname);
-								$extension = strtolower(end($extension));  
-								$fnew = uniqid().'.'.$extension;
-   
-								$store = "Res_img/dishes/".basename($fnew);                    
-	
-					if($extension == 'jpg'||$extension == 'png'||$extension == 'gif' )
-					{        
-									if($fsize>=1000000)
-										{
-		
-		
-												$error = 	'<div class="alert alert-danger alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																<strong>Max Image Size is 1024kb!</strong> Try different Image.
-															</div>';
-	   
-										}
-		
-									else
-										{
-												
-												
-												
-				                                 
-												$sql = "INSERT INTO dishes(rs_id,title,slogan,price,img) VALUE('".$_POST['res_name']."','".$_POST['d_name']."','".$_POST['about']."','".$_POST['price']."','".$fnew."')";  // store the submited data ino the database :images
-												mysqli_query($db, $sql); 
-												move_uploaded_file($temp, $store);
-			  
-													$success = 	'<div class="alert alert-success alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																 New Dish Added Successfully.
-															</div>';
-                
-	
-										}
-					}
-					elseif($extension == '')
-					{
-						$error = 	'<div class="alert alert-danger alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																<strong>select image</strong>
-															</div>';
-					}
-					else{
-					
-											$error = 	'<div class="alert alert-danger alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																<strong>invalid extension!</strong>png, jpg, Gif are accepted.
-															</div>';
-						
-	   
-						}               
-	   
-	   
-	   }
-
-
-
-	
-	
-	
-
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit'])) {
+    admin_require_csrf_post();
+    $restaurantId = filter_input(INPUT_POST, 'res_name', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    $title = trim((string) ($_POST['d_name'] ?? ''));
+    $description = trim((string) ($_POST['about'] ?? ''));
+    $priceInput = trim((string) ($_POST['price'] ?? ''));
+    if (!$restaurantId || $title === '' || mb_strlen($title) > 150 || mb_strlen($description) > 500 ||
+        !is_numeric($priceInput) || (float) $priceInput < 0 || (float) $priceInput > 9999999) {
+        $error = '<div class="alert alert-danger">Enter valid dish details and a non-negative price.</div>';
+    } else {
+        $image = admin_store_image($_FILES['file'] ?? [], __DIR__ . '/Res_img/dishes');
+        if ($image === null) {
+            $error = '<div class="alert alert-danger">Upload a valid JPG, PNG or GIF image up to 1 MB.</div>';
+        } else {
+            $stmt = mysqli_prepare($db, 'INSERT INTO dishes (rs_id, title, slogan, price, img) VALUES (?, ?, ?, ?, ?)');
+            if (!$stmt) {
+                @unlink(__DIR__ . '/Res_img/dishes/' . $image);
+                error_log('Dish insert prepare failed: ' . mysqli_error($db));
+                $error = '<div class="alert alert-danger">Unable to save the dish. Please try again.</div>';
+            } else {
+                $price = (float) $priceInput;
+                mysqli_stmt_bind_param($stmt, 'issds', $restaurantId, $title, $description, $price, $image);
+                if (mysqli_stmt_execute($stmt)) {
+                    $success = '<div class="alert alert-success">New dish added successfully.</div>';
+                } else {
+                    @unlink(__DIR__ . '/Res_img/dishes/' . $image);
+                    error_log('Dish insert failed: ' . mysqli_stmt_error($stmt));
+                    $error = '<div class="alert alert-danger">Unable to save the dish. Please try again.</div>';
+                }
+                mysqli_stmt_close($stmt);
+            }
+        }
+    }
 }
-
-
-
-
-
-
-
 
 ?>
                 <!-- /*!
@@ -281,6 +219,7 @@ if(isset($_POST['submit']))
                                         </div>
                                         <div class="card-body">
                                             <form action='' method='post' enctype="multipart/form-data">
+                                        <?php echo admin_csrf_input(); ?>
                                                 <div class="form-body">
 
                                                     <hr>
