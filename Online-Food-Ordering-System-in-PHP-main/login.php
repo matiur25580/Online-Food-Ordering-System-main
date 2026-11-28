@@ -121,8 +121,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         
 
         <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
-<div class="pen-title">
-            < </div>
+<div class="pen-title"></div>
 
                 <div class="module form-module">
                     <div class="toggle">
