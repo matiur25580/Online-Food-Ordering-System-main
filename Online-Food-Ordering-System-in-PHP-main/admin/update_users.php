@@ -12,75 +12,47 @@
 
 */ -->
                 <?php
-
-
-session_start();
-error_reporting(0);
-include("../connection/connect.php");
-
-if(isset($_POST['submit'] ))
-{
-    if(empty($_POST['uname']) ||
-   	    empty($_POST['fname'])|| 
-		empty($_POST['lname']) ||  
-		empty($_POST['email'])||
-		empty($_POST['password'])||
-		empty($_POST['phone']))
-		{
-			$error = '<div class="alert alert-danger alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																<strong>All fields Required!</strong>
-															</div>';
-		}
-	else
-	{
-		
-
-	
-	
-    if(!filter_var($_POST['email'], FILTER_VALIDATE_EMAIL)) // Validate email address
-    {
-       	$error = '<div class="alert alert-danger alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																<strong>invalid email!</strong>
-															</div>';
+require_once __DIR__ . '/auth_guard.php';
+require_once __DIR__ . '/../connection/connect.php';
+$userId = filter_input(INPUT_GET, 'user_upd', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+if (!$userId) { http_response_code(400); exit('Invalid user identifier.'); }
+$error = '';
+$success = '';
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    admin_require_csrf_post();
+    $username = trim((string) ($_POST['uname'] ?? ''));
+    $firstName = trim((string) ($_POST['fname'] ?? ''));
+    $lastName = trim((string) ($_POST['lname'] ?? ''));
+    $email = trim((string) ($_POST['email'] ?? ''));
+    $phone = trim((string) ($_POST['phone'] ?? ''));
+    $newPassword = (string) ($_POST['password'] ?? '');
+    if ($username === '' || $firstName === '' || $lastName === '' || $email === '' || $phone === '') $error = 'All fields except password are required.';
+    elseif (mb_strlen($username) > 100 || mb_strlen($firstName) > 100 || mb_strlen($lastName) > 100) $error = 'Name fields must not exceed 100 characters.';
+    elseif (!filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 190) $error = 'Please enter a valid email address.';
+    elseif (!preg_match('/^[0-9+() .-]{7,20}$/', $phone)) $error = 'Please enter a valid phone number.';
+    elseif ($newPassword !== '' && strlen($newPassword) < 12) $error = 'A new password must contain at least 12 characters. Leave it blank to keep the current password.';
+    else {
+        if ($newPassword === '') {
+            $update = mysqli_prepare($db, 'UPDATE users SET username = ?, f_name = ?, l_name = ?, email = ?, phone = ? WHERE u_id = ?');
+            if ($update) mysqli_stmt_bind_param($update, 'sssssi', $username, $firstName, $lastName, $email, $phone, $userId);
+        } else {
+            $passwordHash = password_hash($newPassword, PASSWORD_DEFAULT);
+            $update = mysqli_prepare($db, 'UPDATE users SET username = ?, f_name = ?, l_name = ?, email = ?, phone = ?, password = ? WHERE u_id = ?');
+            if ($update) mysqli_stmt_bind_param($update, 'ssssssi', $username, $firstName, $lastName, $email, $phone, $passwordHash, $userId);
+        }
+        if ($update && mysqli_stmt_execute($update)) $success = 'User updated successfully.';
+        else { error_log('Admin user update failed: ' . mysqli_error($db)); $error = 'Unable to update this user. Please try again.'; }
+        if ($update) mysqli_stmt_close($update);
     }
-	elseif(strlen($_POST['password']) < 6)
-	{
-		$error = '<div class="alert alert-danger alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																<strong>Password must be >=6!</strong>
-															</div>';
-	}
-	
-	elseif(strlen($_POST['phone']) < 10)
-	{
-		$error = '<div class="alert alert-danger alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																<strong>invalid phone!</strong>
-															</div>';
-	}
-	
-	else{
-       
-	
-	$newPasswordHash = password_hash($_POST['password'], PASSWORD_DEFAULT);
-	$update = mysqli_prepare($db, "UPDATE users SET username = ?, f_name = ?, l_name = ?, email = ?, phone = ?, password = ? WHERE u_id = ?");
-	if ($update) {
-		$userId = (string) ($_GET['user_upd'] ?? '');
-		mysqli_stmt_bind_param($update, "sssssss", $_POST['uname'], $_POST['fname'], $_POST['lname'], $_POST['email'], $_POST['phone'], $newPasswordHash, $userId);
-		mysqli_stmt_execute($update);
-		mysqli_stmt_close($update);
-	}
-			$success = 	'<div class="alert alert-success alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																<strong>User Updated!</strong></div>';
-	
-    }
-	}
-
 }
-
+$select = mysqli_prepare($db, 'SELECT username, f_name, l_name, email, phone FROM users WHERE u_id = ? LIMIT 1');
+if (!$select) { error_log('Unable to prepare admin user lookup: ' . mysqli_error($db)); http_response_code(500); exit('Unable to load this user.'); }
+mysqli_stmt_bind_param($select, 'i', $userId);
+mysqli_stmt_execute($select);
+$result = mysqli_stmt_get_result($select);
+$newrow = $result ? mysqli_fetch_assoc($result) : null;
+mysqli_stmt_close($select);
+if (!$newrow) { http_response_code(404); exit('User not found.'); }
 ?>
                 <!-- /*!
 * Author Name: Matiur Rahaman.
@@ -262,10 +234,9 @@ if(isset($_POST['submit'] ))
                                                     <h4 class="m-b-0 text-white">Update Users</h4>
                                                 </div>
                                                 <div class="card-body">
-                                                    <?php $ssql ="select * from users where u_id='$_GET[user_upd]'";
-													$res=mysqli_query($db, $ssql); 
-													$newrow=mysqli_fetch_array($res);?>
+                                                    
                                                     <form action='' method='post'>
+                                                        <?php echo admin_csrf_input(); ?>
                                                         <div class="form-body">
 
                                                             <hr>
@@ -273,14 +244,14 @@ if(isset($_POST['submit'] ))
                                                                 <div class="col-md-6">
                                                                     <div class="form-group">
                                                                         <label class="control-label">Username</label>
-                                                                        <input type="text" name="uname" class="form-control" value="<?php  echo $newrow['username']; ?>" placeholder="username">
+                                                                        <input type="text" name="uname" class="form-control" value="<?php echo htmlspecialchars((string) ($newrow['username'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>" placeholder="username">
                                                                     </div>
                                                                 </div>
 
                                                                 <div class="col-md-6">
                                                                     <div class="form-group has-danger">
                                                                         <label class="control-label">First-Name</label>
-                                                                        <input type="text" name="fname" class="form-control form-control-danger" value="<?php  echo $newrow['f_name'];  ?>" placeholder="jon">
+                                                                        <input type="text" name="fname" class="form-control form-control-danger" value="<?php echo htmlspecialchars((string) ($newrow['f_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>" placeholder="jon">
                                                                     </div>
                                                                 </div>
 
@@ -295,14 +266,14 @@ if(isset($_POST['submit'] ))
                                                                 <div class="col-md-6">
                                                                     <div class="form-group">
                                                                         <label class="control-label">Last-Name </label>
-                                                                        <input type="text" name="lname" class="form-control" placeholder="doe" value="<?php  echo $newrow['l_name']; ?>">
+                                                                        <input type="text" name="lname" class="form-control" placeholder="doe" value="<?php echo htmlspecialchars((string) ($newrow['l_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
                                                                     </div>
                                                                 </div>
 
                                                                 <div class="col-md-6">
                                                                     <div class="form-group has-danger">
                                                                         <label class="control-label">Email</label>
-                                                                        <input type="text" name="email" class="form-control form-control-danger" value="<?php  echo $newrow['email'];  ?>" placeholder="example@gmail.com">
+                                                                        <input type="text" name="email" class="form-control form-control-danger" value="<?php echo htmlspecialchars((string) ($newrow['email'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>" placeholder="example@gmail.com">
                                                                     </div>
                                                                 </div>
 
@@ -317,14 +288,14 @@ if(isset($_POST['submit'] ))
                                                                 <div class="col-md-6">
                                                                     <div class="form-group">
                                                                         <label class="control-label">Password</label>
-                                                                        <input type="text" name="password" class="form-control form-control-danger" value="<?php  echo $newrow['password'];  ?>" placeholder="password">
+                                                                        <input type="password" name="password" class="form-control form-control-danger" value="" autocomplete="new-password" placeholder="Leave blank to keep current password">
                                                                     </div>
                                                                 </div>
 
                                                                 <div class="col-md-6">
                                                                     <div class="form-group">
                                                                         <label class="control-label">Phone</label>
-                                                                        <input type="text" name="phone" class="form-control form-control-danger" value="<?php  echo $newrow['phone'];  ?>" placeholder="phone">
+                                                                        <input type="text" name="phone" class="form-control form-control-danger" value="<?php echo htmlspecialchars((string) ($newrow['phone'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>" placeholder="phone">
                                                                     </div>
                                                                 </div>
                                                             </div>
