@@ -17,8 +17,13 @@ if (!$stmt) {
 }
 mysqli_stmt_bind_param($stmt, 'i', $id);
 if (!mysqli_stmt_execute($stmt)) {
+    $errorCode = mysqli_stmt_errno($stmt);
     error_log('Admin delete execution failed: ' . mysqli_stmt_error($stmt));
     mysqli_stmt_close($stmt);
+    if ($errorCode === 1451) {
+        http_response_code(409);
+        exit('This category cannot be deleted while restaurants still use it.');
+    }
     http_response_code(500);
     exit('Unable to complete the request.');
 }
