@@ -377,17 +377,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit'])) {
                                                     <h4 class="m-b-0 text-white">Update Restaurant Category</h4>
                                                 </div>
                                                 <div class="card-body">
-                                                    <form action='' method='post'>\n                                        <?php echo admin_csrf_input(); ?>
+                                                    <form action='' method='post'>
+                                        <?php echo admin_csrf_input(); ?>
                                                         <div class="form-body">
-                                                            <?php $ssql ="select * from res_category where c_id='$_GET[cat_upd]'";
-													$res=mysqli_query($db, $ssql); 
-													$row=mysqli_fetch_array($res);?>
+                                                            <?php
+                                                                $lookup = mysqli_prepare($db, 'SELECT c_name FROM res_category WHERE c_id = ? LIMIT 1');
+                                                                mysqli_stmt_bind_param($lookup, 'i', $categoryId);
+                                                                mysqli_stmt_execute($lookup);
+                                                                $lookupResult = mysqli_stmt_get_result($lookup);
+                                                                $row = $lookupResult ? mysqli_fetch_assoc($lookupResult) : null;
+                                                                mysqli_stmt_close($lookup);
+                                                                if (!$row) {
+                                                                    http_response_code(404);
+                                                                    exit('Category not found.');
+                                                                }
+                                                            ?>
                                                             <hr>
                                                             <div class="row p-t-20">
                                                                 <div class="col-md-12">
                                                                     <div class="form-group">
                                                                         <label class="control-label">Category</label>
-                                                                        <input type="text" name="c_name" value="<?php echo $row['c_name'];  ?>" class="form-control" placeholder="Category Name">
+                                                                        <input type="text" name="c_name" value="<?php echo htmlspecialchars((string) $row['c_name'], ENT_QUOTES, 'UTF-8'); ?>" class="form-control" placeholder="Category Name">
                                                                     </div>
                                                                 </div>
 
