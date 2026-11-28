@@ -44,3 +44,30 @@ function admin_csrf_input(): string
 {
     return '<input type="hidden" name="csrf_token" value="' . htmlspecialchars($_SESSION['admin_csrf_token'], ENT_QUOTES, 'UTF-8') . '">';
 }
+
+
+/** Validate and store an uploaded raster image using its detected content type. */
+function admin_store_image(array $upload, string $directory): ?string
+{
+    if (($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK ||
+        empty($upload['tmp_name']) || !is_uploaded_file($upload['tmp_name'])) {
+        return null;
+    }
+    $size = (int) ($upload['size'] ?? 0);
+    if ($size < 1 || $size > 1024 * 1024) {
+        return null;
+    }
+    $imageInfo = @getimagesize($upload['tmp_name']);
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $mime = $finfo->file($upload['tmp_name']);
+    $extensions = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif'];
+    if (!$imageInfo || !isset($extensions[$mime]) || ($imageInfo['mime'] ?? '') !== $mime) {
+        return null;
+    }
+    $filename = bin2hex(random_bytes(16)) . '.' . $extensions[$mime];
+    $target = rtrim($directory, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $filename;
+    if (!is_dir($directory) || !is_writable($directory) || !move_uploaded_file($upload['tmp_name'], $target)) {
+        return null;
+    }
+    return $filename;
+}
