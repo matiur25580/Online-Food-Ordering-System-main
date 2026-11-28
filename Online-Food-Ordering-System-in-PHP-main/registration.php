@@ -70,15 +70,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     }
 }
 ?>
-<!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
+<!DOCTYPE html>
+<!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
 <!DOCTYPE html>
 <html lang="en">
 
-<!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-
+<!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
 <head>
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
@@ -93,14 +90,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     <link href="css/animate.css" rel="stylesheet">
     <link href="css/style.css" rel="stylesheet">
 </head>
-<!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
+<!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
 <body>
-    <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-    <div style=" background-image: url('images/img/pimg.jpg');">
+    <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+<div style=" background-image: url('images/img/pimg.jpg');">
         <header id="header" class="header-scroll top-header headrom">
             <nav class="navbar navbar-dark">
                 <div class="container">
@@ -140,20 +133,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
                 </ul>
             </div>
-            <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-            <section class="contact-page inner-page">
+            <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+<section class="contact-page inner-page">
                 <div class="container ">
                     <div class="row ">
                         <div class="col-md-12">
                             <div class="widget">
                                 <div class="widget-body">
                                     <?php if ($registrationMessage !== ""): ?><div class="alert alert-danger" role="alert"><?php echo htmlspecialchars($registrationMessage, ENT_QUOTES, "UTF-8"); ?></div><?php endif; ?>
-                                    <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-                                    <form action="" method="post">
+                                    <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+<form action="" method="post">
                                         <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($registrationCsrfToken, ENT_QUOTES, "UTF-8"); ?>">
                                         <div class="row">
                                             <div class="form-group col-sm-12">
@@ -207,11 +196,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     </div>
                 </div>
             </section>
-            <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-
-            <?php include "include/footer.php" ?>
+            <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+<?php include "include/footer.php" ?>
 
         </div>
 
@@ -224,7 +210,5 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         <script src="js/headroom.js"></script>
         <script src="js/foodpicky.min.js"></script>
 </body>
-<!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
+<!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
 </html>
