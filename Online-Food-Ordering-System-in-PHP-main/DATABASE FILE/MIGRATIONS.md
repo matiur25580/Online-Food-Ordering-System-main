@@ -25,9 +25,9 @@ Migration: `migrations/2026-11-29-integrity-and-indexes.sql`
 
 The foreign keys use `ON DELETE RESTRICT` deliberately: deleting a category,
 restaurant, customer, or order that still has dependent records is blocked rather
-than silently cascading through historical data. The application currently logs
-database delete failures; admin-facing conflict messaging should be improved as a
-separate application change.
+than silently cascading through historical data. The affected admin delete handlers
+return HTTP 409 with a relationship-specific explanation when a referenced record
+cannot be deleted.
 
 ## Operational notes
 
