@@ -199,7 +199,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit'])) {
                                 <div class="card-header">
                                     <h4 class="m-b-0 text-white">Add Restaurant Category</h4>
                                 </div>
-                                <form action='' method='post'>\n                                        <?php echo admin_csrf_input(); ?>
+                                <form action='' method='post'>
+                                        <?php echo admin_csrf_input(); ?>
                                     <div class="form-body">
                                         <!-- /*!
 * Author Name: Matiur Rahaman.
