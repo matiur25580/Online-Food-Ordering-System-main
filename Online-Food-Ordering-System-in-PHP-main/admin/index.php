@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../connection/session.php';
 require_once __DIR__ . '/../connection/connect.php';
 $adminLoginMessage = '';
+$success = '';
 $adminLoginCsrfToken = app_csrf_token();
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     app_require_csrf_post();
