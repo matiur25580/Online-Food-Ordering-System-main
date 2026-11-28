@@ -210,13 +210,13 @@ session_start();
 																					
 																				
 																				
-																					echo ' <tr><td>'.$rows['username'].'</td>
-																								<td>'.$rows['f_name'].'</td>
-																								<td>'.$rows['l_name'].'</td>
-																								<td>'.$rows['email'].'</td>
-																								<td>'.$rows['phone'].'</td>
-																								<td>'.$rows['address'].'</td>																								
-																								<td>'.$rows['date'].'</td>
+																					echo ' <tr><td>'.admin_escape($rows['username']).'</td>
+																								<td>'.admin_escape($rows['f_name']).'</td>
+																								<td>'.admin_escape($rows['l_name']).'</td>
+																								<td>'.admin_escape($rows['email']).'</td>
+																								<td>'.admin_escape($rows['phone']).'</td>
+																								<td>'.admin_escape($rows['address']).'</td>																								
+																								<td>'.admin_escape($rows['date']).'</td>
 																									 <td><form method="post" action="delete_users.php" onsubmit="return confirm(\'Delete this user?\');" style="display:inline"><input type="hidden" name="user_del" value="'.$rows['u_id'].'">'.admin_csrf_input().'<button type="submit" class="btn btn-danger btn-flat btn-addon btn-xs m-b-10" aria-label="Delete user"><i class="fa fa-trash-o" style="font-size:16px"></i></button></form> 
 																									 <a href="update_users.php?user_upd='.$rows['u_id'].'" " class="btn btn-info btn-flat btn-addon btn-sm m-b-10 m-l-5"><i class="fa fa-edit"></i></a>
 																									</td></tr>';
