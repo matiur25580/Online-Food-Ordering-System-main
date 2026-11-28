@@ -229,24 +229,24 @@ session_start();
 																					$res=mysqli_query($db,$mql);
 																					$row=mysqli_fetch_array($res);
 																				
-																					echo ' <tr><td>'.$row['c_name'].'</td>
-																								<td>'.$rows['title'].'</td>
-																								<td>'.$rows['email'].'</td>
-																								<td>'.$rows['phone'].'</td>
-																								<td>'.$rows['url'].'</td>
+																					echo ' <tr><td>'.admin_escape($row['c_name']).'</td>
+																								<td>'.admin_escape($rows['title']).'</td>
+																								<td>'.admin_escape($rows['email']).'</td>
+																								<td>'.admin_escape($rows['phone']).'</td>
+																								<td>'.admin_escape($rows['url']).'</td>
 																								
 																								
-																								<td>'.$rows['o_hr'].'</td>
-																								<td>'.$rows['c_hr'].'</td>
-																								<td>'.$rows['o_days'].'</td>
+																								<td>'.admin_escape($rows['o_hr']).'</td>
+																								<td>'.admin_escape($rows['c_hr']).'</td>
+																								<td>'.admin_escape($rows['o_days']).'</td>
 																								
-																								<td>'.$rows['address'].'</td>
+																								<td>'.admin_escape($rows['address']).'</td>
 																								
 																								<td><div class="col-md-3 col-lg-8 m-b-10">
-																								<center><img src="Res_img/'.$rows['image'].'" class="img-responsive radius"  style="min-width:150px;min-height:100px;"/></center>
+																								<center><img src="Res_img/'.admin_escape($rows['image']).'" class="img-responsive radius"  style="min-width:150px;min-height:100px;"/></center>
 																								</div></td>
 																								
-																								<td>'.$rows['date'].'</td>
+																								<td>'.admin_escape($rows['date']).'</td>
 																									 <td><form method="post" action="delete_restaurant.php" onsubmit="return confirm(\'Delete this restaurant?\');" style="display:inline"><input type="hidden" name="res_del" value="'.$rows['rs_id'].'">'.admin_csrf_input().'<button type="submit" class="btn btn-danger btn-flat btn-addon btn-xs m-b-10" aria-label="Delete restaurant"><i class="fa fa-trash-o" style="font-size:16px"></i></button></form> 
 																									 <a href="update_restaurant.php?res_upd='.$rows['rs_id'].'" class="btn btn-info btn-flat btn-addon btn-sm m-b-10 m-l-5"><i class="fa fa-edit"></i></a>
 																									</td></tr>';
