@@ -1,7 +1,8 @@
 <?php
 require_once __DIR__ . '/connection/session.php';
 
-if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+$requestMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+if ($requestMethod === 'POST') {
     app_require_csrf_post();
     $_SESSION = [];
     if (ini_get('session.use_cookies')) {
@@ -18,6 +19,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     session_destroy();
     header('Location: login.php');
     exit;
+}
+if ($requestMethod !== 'GET' && $requestMethod !== 'HEAD') {
+    http_response_code(405);
+    header('Allow: GET, HEAD, POST');
+    exit('Method not allowed.');
 }
 
 $token = htmlspecialchars(app_csrf_token(), ENT_QUOTES, 'UTF-8');

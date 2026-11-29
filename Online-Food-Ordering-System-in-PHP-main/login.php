@@ -8,24 +8,43 @@ $success = (($_GET['registered'] ?? '') === '1')
 $loginCsrfToken = app_csrf_token();
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     app_require_csrf_post();
-    $username = trim((string) ($_POST['username'] ?? ''));
-    $password = (string) ($_POST['password'] ?? '');
+    $usernameInput = $_POST['username'] ?? '';
+    $passwordInput = $_POST['password'] ?? '';
+    $username = is_string($usernameInput) ? trim($usernameInput) : '';
+    $password = is_string($passwordInput) ? $passwordInput : '';
     if ($username === '' || $password === '' || strlen($username) > 100 || strlen($password) > 4096) {
-        $loginMessage = 'Invalid username or password.';
+        if ($loginMessage === '') {
+            $loginMessage = 'Invalid username or password.';
+        }
     } else {
         $stmt = mysqli_prepare($db, 'SELECT u_id, password, status FROM users WHERE username = ? LIMIT 1');
         $row = null;
         if ($stmt) {
             mysqli_stmt_bind_param($stmt, 's', $username);
-            mysqli_stmt_execute($stmt);
-            $result = mysqli_stmt_get_result($stmt);
-            $row = $result ? mysqli_fetch_assoc($result) : null;
-            mysqli_stmt_close($stmt);
+            if (!mysqli_stmt_execute($stmt)) {
+                error_log('Customer login query execution failed: ' . mysqli_stmt_error($stmt));
+                mysqli_stmt_close($stmt);
+                http_response_code(500);
+                $loginMessage = 'Login is temporarily unavailable. Please try again.';
+            } else {
+                $result = mysqli_stmt_get_result($stmt);
+                if ($result === false) {
+                    error_log('Customer login result retrieval failed: ' . mysqli_stmt_error($stmt));
+                    mysqli_stmt_close($stmt);
+                    http_response_code(500);
+                    $loginMessage = 'Login is temporarily unavailable. Please try again.';
+                } else {
+                    $row = mysqli_fetch_assoc($result);
+                    mysqli_stmt_close($stmt);
+                }
+            }
         } else {
             error_log('Customer login query preparation failed: ' . mysqli_error($db));
+            http_response_code(500);
+            $loginMessage = 'Login is temporarily unavailable. Please try again.';
         }
         $valid = false;
-        if ($row && (int) ($row['status'] ?? 0) === 1) {
+        if ($loginMessage === '' && $row && (int) ($row['status'] ?? 0) === 1) {
             $stored = (string) $row['password'];
             $valid = password_verify($password, $stored);
             // Temporary compatibility path: upgrade legacy MD5 hashes after a successful login.
@@ -54,7 +73,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             header('Location: index.php');
             exit;
         }
-        $loginMessage = 'Invalid username or password.';
+        if ($loginMessage === '') {
+            $loginMessage = 'Invalid username or password.';
+        }
     }
 }
 ?>

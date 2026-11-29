@@ -3,9 +3,8 @@ require_once __DIR__ . "/connection/session.php";
 include("connection/connect.php");
 require_once __DIR__ . "/connection/output.php";
 error_reporting(0);
-if (empty($_SESSION['cart_csrf_token'])) {
-    $_SESSION['cart_csrf_token'] = bin2hex(random_bytes(32));
-}
+$cartCsrfToken = app_csrf_token();
+define('APP_DISHES_CART_CONTEXT', true);
 $restaurantId = filter_input(INPUT_GET, 'res_id', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 if (!$restaurantId) {
     http_response_code(400);
@@ -150,7 +149,7 @@ foreach (($_SESSION["cart_item"] ?? []) as $item)
 
                                 <div class="title-row">
                                     <?php echo htmlspecialchars((string) $item["title"], ENT_QUOTES, "UTF-8"); ?><form method="post" action="dishes.php?res_id=<?php echo (int) $restaurantId; ?>&action=remove&id=<?php echo (int) $item["d_id"]; ?>" class="d-inline">
-                                        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['cart_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
+                                        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($cartCsrfToken, ENT_QUOTES, 'UTF-8'); ?>">
                                         <button type="submit" class="btn btn-link p-0" aria-label="Remove item"><i class="fa fa-trash pull-right"></i></button>
                                     </form>
                                 </div>
@@ -242,7 +241,7 @@ $item_total += ($item["price"]*$item["quantity"]);
                                 <div class="row">
                                     <div class="col-xs-12 col-sm-12 col-lg-8">
                                         <form method="post" action='dishes.php?res_id=<?php echo (int) $restaurantId; ?>&action=add&id=<?php echo (int) $product['d_id']; ?>'>
-                                            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['cart_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
+                                            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($cartCsrfToken, ENT_QUOTES, 'UTF-8'); ?>">
                                             <div class="rest-logo pull-left">
                                                 <a class="restaurant-logo pull-left" href="#"><?php echo '<img src="'.app_html_escape(app_local_image_url('admin/Res_img/dishes', $product['img'])).'" alt="Food logo">'; ?></a>
                                             </div>
