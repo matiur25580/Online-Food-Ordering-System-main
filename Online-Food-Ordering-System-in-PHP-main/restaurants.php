@@ -1,15 +1,11 @@
-<!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
 <!DOCTYPE html>
 <html lang="en">
 <?php
 include("connection/connect.php");
+require_once __DIR__ . "/connection/output.php";
 error_reporting(0);
 session_start();
 ?>
-<!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
 <head>
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
@@ -52,10 +48,7 @@ session_start();
 							}
 
 						?>
-                        <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-                    </ul>
+                        </ul>
                 </div>
             </div>
         </nav>
@@ -80,9 +73,6 @@ session_start();
                 </div>
             </div>
         </div>
-        <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
         <section class="restaurants-page">
             <div class="container">
                 <div class="row">
@@ -91,35 +81,41 @@ session_start();
                     <div class="col-xs-12 col-sm-7 col-md-7 col-lg-9">
                         <div class="bg-gray restaurant-entry">
                             <div class="row">
-                                <?php $ress= mysqli_query($db,"select * from restaurant");
-									      while($rows=mysqli_fetch_array($ress))
-										  {
-													
-						
-													 echo' <div class="col-sm-12 col-md-12 col-lg-8 text-xs-center text-sm-left">
-															<div class="entry-logo">
-																<a class="img-fluid" href="dishes.php?res_id='.$rows['rs_id'].'" > <img src="admin/Res_img/'.$rows['image'].'" alt="Food logo"></a>
-															</div>
-															<!-- end:Logo -->
-															<div class="entry-dscr">
-																<h5><a href="dishes.php?res_id='.$rows['rs_id'].'" >'.$rows['title'].'</a></h5> <span>'.$rows['address'].'</span>
-																
-															</div>
-															<!-- end:Entry description -->
-														</div>
-														
-														 <div class="col-sm-12 col-md-12 col-lg-4 text-xs-center">
-																<div class="right-content bg-white">
-																	<div class="right-review">
-																		
-																		<a href="dishes.php?res_id='.$rows['rs_id'].'" class="btn btn-purple">View Menu</a> </div>
-																</div>
-																<!-- end:right info -->
-															</div>';
-										  }
-						
-						
-						?>
+                                <?php
+                        $restaurantQuery = mysqli_query($db, 'SELECT rs_id, title, address, image FROM restaurant ORDER BY rs_id DESC');
+                        if (!$restaurantQuery) {
+                            error_log('Unable to load restaurant listing: ' . mysqli_error($db));
+                            echo '<p class="text-center">Unable to load restaurants right now.</p>';
+                        } else {
+                            while ($rows = mysqli_fetch_assoc($restaurantQuery)) {
+                                $restaurantId = (int) $rows['rs_id'];
+                                $restaurantTitle = app_html_escape($rows['title']);
+                                $restaurantAddress = app_html_escape($rows['address']);
+                                $restaurantImage = app_html_escape(app_local_image_url('admin/Res_img', $rows['image']));
+                        ?>
+                                <div class="col-sm-12 col-md-12 col-lg-8 text-xs-center text-sm-left">
+                                    <div class="entry-logo">
+                                        <a class="img-fluid" href="dishes.php?res_id=<?php echo $restaurantId; ?>">
+                                            <img src="<?php echo $restaurantImage; ?>" alt="Food logo">
+                                        </a>
+                                    </div>
+                                    <div class="entry-dscr">
+                                        <h5><a href="dishes.php?res_id=<?php echo $restaurantId; ?>"><?php echo $restaurantTitle; ?></a></h5>
+                                        <span><?php echo $restaurantAddress; ?></span>
+                                    </div>
+                                </div>
+                                <div class="col-sm-12 col-md-12 col-lg-4 text-xs-center">
+                                    <div class="right-content bg-white">
+                                        <div class="right-review">
+                                            <a href="dishes.php?res_id=<?php echo $restaurantId; ?>" class="btn btn-purple">View Menu</a>
+                                        </div>
+                                    </div>
+                                </div>
+                        <?php
+                            }
+                            mysqli_free_result($restaurantQuery);
+                        }
+                        ?>
 
                             </div>
 
@@ -130,10 +126,7 @@ session_start();
                     </div>
 
 
-                    <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-                </div>
+                    </div>
             </div>
     </div>
     </section>
@@ -149,7 +142,4 @@ session_start();
     <script src="js/headroom.js"></script>
     <script src="js/foodpicky.min.js"></script>
 </body>
-<!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
 </html>
