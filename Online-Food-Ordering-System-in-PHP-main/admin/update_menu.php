@@ -227,14 +227,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit'])) {
                                                         <div class="col-md-6">
                                                             <div class="form-group">
                                                                 <label class="control-label">Dish Name</label>
-                                                                <input type="text" name="d_name" value="<?php echo $roww['title'];?>" class="form-control" placeholder="Morzirella">
+                                                                <input type="text" name="d_name" value="<?php echo htmlspecialchars((string) $roww['title'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');?>" class="form-control" placeholder="Morzirella">
                                                             </div>
                                                         </div>
 
                                                         <div class="col-md-6">
                                                             <div class="form-group has-danger">
                                                                 <label class="control-label">About</label>
-                                                                <input type="text" name="about" value="<?php echo $roww['slogan'];?>" class="form-control form-control-danger" placeholder="slogan">
+                                                                <input type="text" name="about" value="<?php echo htmlspecialchars((string) $roww['slogan'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');?>" class="form-control form-control-danger" placeholder="slogan">
                                                             </div>
                                                         </div>
 
@@ -244,7 +244,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit'])) {
                                                         <div class="col-md-6">
                                                             <div class="form-group">
                                                                 <label class="control-label">Price </label>
-                                                                <input type="text" name="price" value="<?php echo $roww['price'];?>" class="form-control" placeholder="$">
+                                                                <input type="text" name="price" value="<?php echo htmlspecialchars((string) $roww['price'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');?>" class="form-control" placeholder="$">
                                                             </div>
                                                         </div>
 
@@ -280,7 +280,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit'])) {
 													$res=mysqli_query($db, $ssql); 
 													while($row=mysqli_fetch_array($res))  
 													{
-                                                       echo' <option value="'.$row['rs_id'].'">'.$row['title'].'</option>';;
+                                                       echo '<option value="' . (int) $row['rs_id'] . '">' . htmlspecialchars((string) $row['title'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</option>';
 													}  
                                                  
 													?>
