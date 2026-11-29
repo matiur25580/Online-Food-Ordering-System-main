@@ -217,6 +217,37 @@ assert_true(mysqli_stmt_execute($orderInsert), 'Unable to create valid order fix
 $orderId = mysqli_insert_id($db);
 mysqli_stmt_close($orderInsert);
 
+// Checkout must not leave a partial order when a later row insert fails.
+$engineResult = mysqli_query($db, "SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users_orders'");
+$engineRow = $engineResult ? mysqli_fetch_assoc($engineResult) : null;
+assert_true(strtoupper((string) ($engineRow['ENGINE'] ?? '')) === 'INNODB', 'Order storage must use InnoDB for checkout transaction atomicity.');
+
+$triggerSql = "CREATE TRIGGER ci_fail_checkout_insert BEFORE INSERT ON users_orders FOR EACH ROW BEGIN IF NEW.title = 'CI forced checkout failure' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Intentional checkout integration-test failure'; END IF; END";
+assert_true(mysqli_query($db, $triggerSql), 'Unable to create checkout failure-injection trigger: ' . mysqli_error($db));
+assert_true(mysqli_begin_transaction($db), 'Unable to begin checkout atomicity test transaction.');
+$firstCheckoutTitle = 'CI checkout atomicity first row';
+$firstCheckoutQuantity = 1;
+$firstCheckoutPrice = 4.25;
+$checkoutAtomicInsert = mysqli_prepare($db, 'INSERT INTO users_orders (u_id, title, quantity, price) VALUES (?, ?, ?, ?)');
+assert_true($checkoutAtomicInsert instanceof mysqli_stmt, 'Unable to prepare checkout atomicity insert.');
+mysqli_stmt_bind_param($checkoutAtomicInsert, 'isid', $userId, $firstCheckoutTitle, $firstCheckoutQuantity, $firstCheckoutPrice);
+assert_true(mysqli_stmt_execute($checkoutAtomicInsert), 'The first checkout row should insert before the injected failure.');
+$failedCheckoutTitle = 'CI forced checkout failure';
+$failedCheckoutQuantity = 1;
+$failedCheckoutPrice = 9.50;
+mysqli_stmt_bind_param($checkoutAtomicInsert, 'isid', $userId, $failedCheckoutTitle, $failedCheckoutQuantity, $failedCheckoutPrice);
+$secondCheckoutInsertOk = mysqli_stmt_execute($checkoutAtomicInsert);
+mysqli_stmt_close($checkoutAtomicInsert);
+assert_true(!$secondCheckoutInsertOk, 'The injected second checkout row should fail.');
+assert_true(mysqli_rollback($db), 'Unable to roll back the failed checkout transaction.');
+assert_true(mysqli_query($db, 'DROP TRIGGER ci_fail_checkout_insert'), 'Unable to remove checkout failure-injection trigger.');
+$partialOrderCheck = mysqli_prepare($db, 'SELECT COUNT(*) FROM users_orders WHERE u_id = ? AND title = ?');
+mysqli_stmt_bind_param($partialOrderCheck, 'is', $userId, $firstCheckoutTitle);
+assert_true(mysqli_stmt_execute($partialOrderCheck), 'Unable to verify checkout rollback.');
+mysqli_stmt_bind_result($partialOrderCheck, $partialOrderCount);
+assert_true(mysqli_stmt_fetch($partialOrderCheck) && $partialOrderCount === 0, 'A failed checkout must not leave earlier order rows committed.');
+mysqli_stmt_close($partialOrderCheck);
+
 require_once $root . '/Online-Food-Ordering-System-in-PHP-main/connection/order_lifecycle.php';
 
 // Customer cancellation must update the order and append its history atomically.
