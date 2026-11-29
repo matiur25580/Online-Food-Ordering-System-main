@@ -50,18 +50,24 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             // Temporary compatibility path: upgrade legacy MD5 hashes after a successful login.
             if (!$valid && preg_match('/^[a-f0-9]{32}$/i', $stored) && hash_equals(strtolower($stored), md5($password))) {
                 $newHash = password_hash($password, PASSWORD_DEFAULT);
-                $upgrade = mysqli_prepare($db, 'UPDATE users SET password = ? WHERE u_id = ?');
-                if ($upgrade) {
-                    mysqli_stmt_bind_param($upgrade, 'si', $newHash, $row['u_id']);
-                    $upgradeSucceeded = mysqli_stmt_execute($upgrade);
-                    mysqli_stmt_close($upgrade);
-                    $valid = $upgradeSucceeded;
-                    if (!$upgradeSucceeded) {
-                        error_log('Legacy customer password upgrade execution failed.');
-                    }
-                } else {
-                    error_log('Legacy customer password upgrade preparation failed: ' . mysqli_error($db));
+                if (!is_string($newHash) || $newHash === '') {
+                    error_log('Legacy customer password hashing failed.');
                     $valid = false;
+                } else {
+                    // Compare the old hash as well, so a concurrent password change cannot be overwritten.
+                    $upgrade = mysqli_prepare($db, 'UPDATE users SET password = ? WHERE u_id = ? AND password = ?');
+                    if ($upgrade) {
+                        mysqli_stmt_bind_param($upgrade, 'sis', $newHash, $row['u_id'], $stored);
+                        $upgradeSucceeded = mysqli_stmt_execute($upgrade) && mysqli_stmt_affected_rows($upgrade) === 1;
+                        mysqli_stmt_close($upgrade);
+                        $valid = $upgradeSucceeded;
+                        if (!$upgradeSucceeded) {
+                            error_log('Legacy customer password upgrade failed or account password changed concurrently.');
+                        }
+                    } else {
+                        error_log('Legacy customer password upgrade preparation failed: ' . mysqli_error($db));
+                        $valid = false;
+                    }
                 }
             }
         }
