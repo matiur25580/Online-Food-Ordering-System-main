@@ -2,9 +2,14 @@
 require_once __DIR__ . '/../connection/session.php';
 require_once __DIR__ . '/../connection/connect.php';
 
-if (!empty($_SESSION['adm_id'])) {
+$existingAdminId = $_SESSION['adm_id'] ?? null;
+if ((is_int($existingAdminId) || (is_string($existingAdminId) && ctype_digit($existingAdminId))) && (int) $existingAdminId > 0) {
     header('Location: dashboard.php');
     exit;
+}
+if (isset($_SESSION['adm_id'])) {
+    unset($_SESSION['adm_id'], $_SESSION['admin_csrf_token']);
+    session_regenerate_id(true);
 }
 
 $loginMessage = '';
@@ -12,10 +17,13 @@ $csrfToken = app_csrf_token();
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     app_require_csrf_post();
-    $username = trim((string) ($_POST['username'] ?? ''));
-    $password = (string) ($_POST['password'] ?? '');
+    $usernameInput = $_POST['username'] ?? null;
+    $passwordInput = $_POST['password'] ?? null;
+    $username = is_string($usernameInput) ? trim($usernameInput) : '';
+    $password = is_string($passwordInput) ? $passwordInput : '';
 
-    if ($username === '' || strlen($username) > 100 || $password === '' || strlen($password) > 4096) {
+    if (!is_string($usernameInput) || !is_string($passwordInput) ||
+        $username === '' || strlen($username) > 100 || $password === '' || strlen($password) > 4096) {
         $loginMessage = 'Invalid username or password.';
     } else {
         $stmt = mysqli_prepare($db, 'SELECT adm_id, password FROM admin WHERE username = ? LIMIT 1');
@@ -39,23 +47,31 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             $valid = password_verify($password, $stored);
             if (!$valid && preg_match('/^[a-f0-9]{32}$/i', $stored) && hash_equals(strtolower($stored), md5($password))) {
                 $newHash = password_hash($password, PASSWORD_DEFAULT);
-                $upgrade = mysqli_prepare($db, 'UPDATE admin SET password = ? WHERE adm_id = ?');
-                if ($upgrade) {
-                    mysqli_stmt_bind_param($upgrade, 'si', $newHash, $row['adm_id']);
-                    $upgradeSucceeded = mysqli_stmt_execute($upgrade);
-                    mysqli_stmt_close($upgrade);
-                    $valid = $upgradeSucceeded;
-                    if (!$upgradeSucceeded) {
-                        error_log('Legacy admin password upgrade failed.');
-                    }
+                if ($newHash === false) {
+                    error_log('Legacy admin password hashing failed.');
                 } else {
-                    error_log('Legacy admin password upgrade preparation failed: ' . mysqli_error($db));
+                    $upgrade = mysqli_prepare($db, 'UPDATE admin SET password = ? WHERE adm_id = ? AND password = ?');
+                    if ($upgrade) {
+                        mysqli_stmt_bind_param($upgrade, 'sis', $newHash, $row['adm_id'], $stored);
+                        $upgradeSucceeded = mysqli_stmt_execute($upgrade) && mysqli_stmt_affected_rows($upgrade) === 1;
+                        mysqli_stmt_close($upgrade);
+                        $valid = $upgradeSucceeded;
+                        if (!$upgradeSucceeded) {
+                            error_log('Legacy admin password upgrade failed or account password changed concurrently.');
+                        }
+                    } else {
+                        error_log('Legacy admin password upgrade preparation failed: ' . mysqli_error($db));
+                    }
                 }
             }
         }
 
         if ($valid) {
-            session_regenerate_id(true);
+            if (!session_regenerate_id(true)) {
+                error_log('Admin session ID regeneration failed.');
+                http_response_code(500);
+                exit('Unable to establish a secure admin session. Please try again.');
+            }
             unset($_SESSION['csrf_token'], $_SESSION['admin_csrf_token']);
             app_csrf_token();
             $_SESSION['adm_id'] = (int) $row['adm_id'];
