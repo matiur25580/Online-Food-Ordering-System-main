@@ -94,6 +94,12 @@ Author : MH RONY <br/> Website Link: https://developerrony.com <br /> GitHub Lin
 These checks are a manual test plan; they are not represented as completed runtime tests.
 
 
+## Customer order cancellation history
+
+- Customers can cancel only their own pending orders. The cancellation endpoint verifies ownership and status under a database row lock.
+- A successful cancellation changes the order status to `rejected` and appends a customer-cancellation entry to the order remark history in the same transaction. If either write fails, both are rolled back.
+- Repeated cancellation attempts and attempts against another customer's order are rejected without creating duplicate history entries.
+
 ## Admin customer and order data protection
 
 - The customer list escapes database-backed values before rendering and exposes account block/unblock actions only through CSRF-protected POST requests.
