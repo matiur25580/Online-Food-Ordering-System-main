@@ -431,7 +431,7 @@ ALTER TABLE `remark`
 
 ";
 $legacySql = preg_replace(
-    '/-- Persistent, privacy-preserving authentication rate-limit buckets\.\s*CREATE TABLE IF NOT EXISTS auth_rate_limits \(.*?\) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;\s*/s',
+    '/-- Persistent, privacy-preserving authentication rate-limit buckets\.\s*CREATE TABLE IF NOT EXISTS auth_rate_limits \(.*?\) ENGINE=InnoDB DEFAULT CHARSET=[^;]+;\s*/s',
     '',
     $legacySql,
     1
