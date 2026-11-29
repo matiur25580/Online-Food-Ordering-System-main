@@ -109,6 +109,7 @@ function customer_order_status(?string $status): array
                 <li class="nav-item"><a class="nav-link" href="index.php">Home</a></li>
                 <li class="nav-item"><a class="nav-link" href="restaurants.php">Restaurants</a></li>
                 <li class="nav-item"><a class="nav-link active" href="your_orders.php">My Orders</a></li>
+                <li class="nav-item"><a class="nav-link" href="profile.php">My Profile</a></li>
                 <li class="nav-item"><a class="nav-link" href="logout.php">Logout</a></li>
             </ul>
         </div>
