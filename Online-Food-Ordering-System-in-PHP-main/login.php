@@ -1,6 +1,63 @@
-<!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
+<?php
+require_once __DIR__ . '/connection/session.php';
+require_once __DIR__ . '/connection/connect.php';
+$loginMessage = '';
+$success = (($_GET['registered'] ?? '') === '1') ? 'Your account was created successfully. Please log in.' : '';
+$loginCsrfToken = app_csrf_token();
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    app_require_csrf_post();
+    $username = trim((string) ($_POST['username'] ?? ''));
+    $password = (string) ($_POST['password'] ?? '');
+    if ($username === '' || $password === '' || strlen($username) > 100 || strlen($password) > 4096) {
+        $loginMessage = 'Invalid username or password.';
+    } else {
+        $stmt = mysqli_prepare($db, 'SELECT u_id, password FROM users WHERE username = ? LIMIT 1');
+        $row = null;
+        if ($stmt) {
+            mysqli_stmt_bind_param($stmt, 's', $username);
+            mysqli_stmt_execute($stmt);
+            $result = mysqli_stmt_get_result($stmt);
+            $row = $result ? mysqli_fetch_assoc($result) : null;
+            mysqli_stmt_close($stmt);
+        } else {
+            error_log('Customer login query preparation failed: ' . mysqli_error($db));
+        }
+        $valid = false;
+        if ($row) {
+            $stored = (string) $row['password'];
+            $valid = password_verify($password, $stored);
+            // Temporary compatibility path: upgrade legacy MD5 hashes after a successful login.
+            if (!$valid && preg_match('/^[a-f0-9]{32}$/i', $stored) && hash_equals(strtolower($stored), md5($password))) {
+                $newHash = password_hash($password, PASSWORD_DEFAULT);
+                $upgrade = mysqli_prepare($db, 'UPDATE users SET password = ? WHERE u_id = ?');
+                if ($upgrade) {
+                    mysqli_stmt_bind_param($upgrade, 'si', $newHash, $row['u_id']);
+                    $upgradeSucceeded = mysqli_stmt_execute($upgrade);
+                    mysqli_stmt_close($upgrade);
+                    $valid = $upgradeSucceeded;
+                    if (!$upgradeSucceeded) {
+                        error_log('Legacy customer password upgrade execution failed.');
+                    }
+                } else {
+                    error_log('Legacy customer password upgrade preparation failed: ' . mysqli_error($db));
+                    $valid = false;
+                }
+            }
+        }
+        if ($valid) {
+            session_regenerate_id(true);
+            unset($_SESSION['csrf_token']);
+            app_csrf_token();
+            $_SESSION['user_id'] = (int) $row['u_id'];
+            header('Location: index.php');
+            exit;
+        }
+        $loginMessage = 'Invalid username or password.';
+    }
+}
+?>
 <!DOCTYPE html>
+<!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
 <html lang="en">
 
 <head>
@@ -21,10 +78,8 @@
     }
     </style>
 
-    <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
     <link href="css/bootstrap.min.css" rel="stylesheet">
     <link href="css/font-awesome.min.css" rel="stylesheet">
     <link href="css/animsition.min.css" rel="stylesheet">
@@ -32,9 +87,7 @@
     <link href="css/style.css" rel="stylesheet">
 
 </head>
-<!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
+<!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
 <body>
     <header id="header" class="header-scroll top-header headrom">
         <nav class="navbar navbar-dark">
@@ -61,61 +114,18 @@
 							}
 
 						?>
-                        <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-                    </ul>
+                        <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+</ul>
                 </div>
             </div>
         </nav>
     </header>
     <div style=" background-image: url('images/img/pimg.jpg');">
 
-        <?php
-include("connection/connect.php"); 
-error_reporting(0); 
-session_start(); 
-if (isset($_POST['submit'])) {
-    $username = trim($_POST['username'] ?? '');
-    $password = $_POST['password'] ?? '';
-    $stmt = mysqli_prepare($db, "SELECT u_id, password FROM users WHERE username = ? LIMIT 1");
-    if ($stmt) {
-        mysqli_stmt_bind_param($stmt, "s", $username);
-        mysqli_stmt_execute($stmt);
-        $result = mysqli_stmt_get_result($stmt);
-        $row = $result ? mysqli_fetch_assoc($result) : null;
-        mysqli_stmt_close($stmt);
-        $valid = false;
-        if ($row) {
-            $stored = (string) $row['password'];
-            $valid = password_verify($password, $stored);
-            if (!$valid && hash_equals(strtolower($stored), md5($password))) {
-                $valid = true;
-                $newHash = password_hash($password, PASSWORD_DEFAULT);
-                $upgrade = mysqli_prepare($db, "UPDATE users SET password = ? WHERE u_id = ?");
-                if ($upgrade) {
-                    mysqli_stmt_bind_param($upgrade, "si", $newHash, $row['u_id']);
-                    mysqli_stmt_execute($upgrade);
-                    mysqli_stmt_close($upgrade);
-                }
-            }
-        }
-        if ($valid) {
-            session_regenerate_id(true);
-            $_SESSION['user_id'] = $row['u_id'];
-            header("Location: index.php");
-            exit;
-        }
-    }
-    $message = "Invalid Username or Password!";
-}
-?>
+        
 
-        <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-        <div class="pen-title">
-            < </div>
+        <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+<div class="pen-title"></div>
 
                 <div class="module form-module">
                     <div class="toggle">
@@ -123,9 +133,10 @@ if (isset($_POST['submit'])) {
                     </div>
                     <div class="form">
                         <h2>Login to your account</h2>
-                        <span style="color:red;"><?php echo $message; ?></span>
-                        <span style="color:green;"><?php echo $success; ?></span>
+                        <span style="color:red;"><?php echo htmlspecialchars($loginMessage, ENT_QUOTES, "UTF-8"); ?></span>
+                        <span style="color:green;"><?php echo htmlspecialchars($success, ENT_QUOTES, 'UTF-8'); ?></span>
                         <form action="" method="post">
+                            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($loginCsrfToken, ENT_QUOTES, "UTF-8"); ?>">
                             <input type="text" placeholder="Username" name="username" />
                             <input type="password" placeholder="Password" name="password" />
                             <input type="submit" id="buttn" name="submit" value="Login" />
@@ -134,14 +145,11 @@ if (isset($_POST['submit'])) {
 
                     <div class="cta">Not registered?<a href="registration.php" style="color:#5c4ac7;"> Create an account</a></div>
                 </div>
-                <script src='http://cdnjs.cloudflare.com/ajax/libs/jquery/2.1.3/jquery.min.js'></script>
+                <script src='https://cdnjs.cloudflare.com/ajax/libs/jquery/2.1.3/jquery.min.js'></script>
 
 
-                <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-
-                <div class="container-fluid pt-3">
+                <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+<div class="container-fluid pt-3">
                     <p></p>
                 </div>
 
@@ -149,10 +157,7 @@ if (isset($_POST['submit'])) {
 
                 <?php include "include/footer.php" ?>
 
-                <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-
+                <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
 </body>
 
 </html>
