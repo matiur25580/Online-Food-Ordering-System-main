@@ -113,3 +113,27 @@ These checks are a manual test plan; they are not represented as completed runti
 - [ ] Confirm customer and order hard-delete endpoints no longer delete historical records.
 
 These are manual test cases; they have not been run against a live PHP/MySQL browser environment.
+
+
+## Admin authentication and session validation
+
+- Protected admin pages load the shared session bootstrap and require a positive numeric admin ID in the session.
+- Every protected admin request verifies that the admin ID still exists and that its stored password hash still matches the fingerprint captured at login. Deleting an admin account or changing its password invalidates existing sessions and the admin CSRF token; database verification failures fail closed.
+- Admin login rejects non-scalar username/password input, uses a generic authentication error, and regenerates the session ID after successful authentication.
+- Legacy 32-character MD5 admin passwords are upgraded to `password_hash()` only after a successful password match. The update is conditional on the stored legacy hash still matching, so a concurrent password change cannot be overwritten; failed upgrades do not establish a session.
+- Admin state-changing requests use the admin-specific CSRF token and POST-only handlers. Logout is a confirmation page on GET/HEAD and requires a CSRF-protected POST to destroy the session and expire its cookie.
+- Dashboard query failures are logged server-side and shown as an unavailable value instead of triggering row-count errors.
+
+### Admin authentication regression checklist
+
+- [ ] Attempt login with array-shaped username/password parameters and confirm a generic invalid-credentials response.
+- [ ] Confirm successful login rotates the session ID and CSRF token.
+- [ ] Delete an admin row or change its password while its session is active and confirm the next protected request invalidates that session.
+- [ ] Simulate a database error during admin-session verification and confirm protected pages fail closed.
+- [ ] Confirm stale or malformed admin session IDs cannot access protected routes.
+- [ ] Confirm unsupported methods on the login/logout routes return HTTP 405.
+- [ ] Confirm logout GET/HEAD does not destroy the session and logout POST without a valid CSRF token is rejected.
+- [ ] Confirm a failed legacy MD5 password upgrade does not create an authenticated admin session.
+- [ ] Confirm dashboard count/earnings query failures are logged and rendered as unavailable.
+
+These are manual verification cases. Browser-level session tests and live PHP/MySQL integration checks have not yet been executed.

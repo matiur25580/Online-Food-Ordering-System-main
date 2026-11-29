@@ -1,4 +1,31 @@
-<?php require_once __DIR__ . '/auth_guard.php'; ?>
+<?php
+require_once __DIR__ . '/auth_guard.php';
+require_once __DIR__ . '/../connection/connect.php';
+
+function admin_dashboard_count(string $sql): string
+{
+    global $db;
+    $result = mysqli_query($db, $sql);
+    if (!$result) {
+        error_log('Admin dashboard count query failed: ' . mysqli_error($db));
+        return '—';
+    }
+    $row = mysqli_fetch_assoc($result);
+    return (string) (int) ($row['total'] ?? 0);
+}
+
+function admin_dashboard_earnings(): string
+{
+    global $db;
+    $result = mysqli_query($db, "SELECT SUM(price) AS value_sum FROM users_orders WHERE status = 'closed'");
+    if (!$result) {
+        error_log('Admin dashboard earnings query failed: ' . mysqli_error($db));
+        return '—';
+    }
+    $row = mysqli_fetch_assoc($result);
+    return number_format((float) ($row['value_sum'] ?? 0), 2, '.', '');
+}
+?>
 <!DOCTYPE html>
 <!-- /*!
 * Author Name: Matiur Rahaman.
@@ -6,10 +33,7 @@
 
 */ -->
 <html lang="en">
-<?php
-include("../connection/connect.php");
-error_reporting(0);
-?>
+
 <!-- /*!
 * Author Name: Matiur Rahaman.
 * GitHub link: https://github.com/matiur25580
@@ -151,11 +175,7 @@ error_reporting(0);
                                             <span><i class="fa fa-home f-s-40 "></i></span>
                                         </div>
                                         <div class="media-body media-text-right">
-                                            <h2><?php $sql="select * from restaurant";
-												$result=mysqli_query($db,$sql); 
-													$rws=mysqli_num_rows($result);
-													
-													echo $rws;?></h2>
+                                            <h2><?php echo admin_dashboard_count("SELECT COUNT(*) AS total FROM restaurant"); ?></h2>
                                             <p class="m-b-0">Restaurants</p>
                                         </div>
                                     </div>
@@ -169,11 +189,7 @@ error_reporting(0);
                                             <span><i class="fa fa-cutlery f-s-40" aria-hidden="true"></i></span>
                                         </div>
                                         <div class="media-body media-text-right">
-                                            <h2><?php $sql="select * from dishes";
-												$result=mysqli_query($db,$sql); 
-													$rws=mysqli_num_rows($result);
-													
-													echo $rws;?></h2>
+                                            <h2><?php echo admin_dashboard_count("SELECT COUNT(*) AS total FROM dishes"); ?></h2>
                                             <p class="m-b-0">Dishes</p>
                                         </div>
                                     </div>
@@ -192,11 +208,7 @@ error_reporting(0);
                                             <span><i class="fa fa-users f-s-40"></i></span>
                                         </div>
                                         <div class="media-body media-text-right">
-                                            <h2><?php $sql="select * from users";
-												$result=mysqli_query($db,$sql); 
-													$rws=mysqli_num_rows($result);
-													
-													echo $rws;?></h2>
+                                            <h2><?php echo admin_dashboard_count("SELECT COUNT(*) AS total FROM users"); ?></h2>
                                             <p class="m-b-0">Users</p>
                                         </div>
                                     </div>
@@ -215,11 +227,7 @@ error_reporting(0);
                                             <span><i class="fa fa-shopping-cart f-s-40" aria-hidden="true"></i></span>
                                         </div>
                                         <div class="media-body media-text-right">
-                                            <h2><?php $sql="select * from users_orders";
-												$result=mysqli_query($db,$sql); 
-													$rws=mysqli_num_rows($result);
-													
-													echo $rws;?></h2>
+                                            <h2><?php echo admin_dashboard_count("SELECT COUNT(*) AS total FROM users_orders"); ?></h2>
                                             <p class="m-b-0">Total Orders</p>
                                         </div>
                                     </div>
@@ -235,11 +243,7 @@ error_reporting(0);
                                             <span><i class="fa fa-th-large f-s-40" aria-hidden="true"></i></span>
                                         </div>
                                         <div class="media-body media-text-right">
-                                            <h2><?php $sql="select * from res_category";
-												$result=mysqli_query($db,$sql); 
-													$rws=mysqli_num_rows($result);
-													
-													echo $rws;?></h2>
+                                            <h2><?php echo admin_dashboard_count("SELECT COUNT(*) AS total FROM res_category"); ?></h2>
                                             <p class="m-b-0">Restro Categories</p>
                                         </div>
                                     </div>
@@ -258,11 +262,7 @@ error_reporting(0);
                                             <span><i class="fa fa-spinner f-s-40" aria-hidden="true"></i></span>
                                         </div>
                                         <div class="media-body media-text-right">
-                                            <h2><?php $sql="select * from users_orders WHERE status = 'in process' ";
-												$result=mysqli_query($db,$sql); 
-													$rws=mysqli_num_rows($result);
-													
-													echo $rws;?></h2>
+                                            <h2><?php echo admin_dashboard_count("SELECT COUNT(*) AS total FROM users_orders WHERE status = 'in process'"); ?></h2>
                                             <p class="m-b-0">Processing Orders</p>
                                         </div>
                                     </div>
@@ -276,11 +276,7 @@ error_reporting(0);
                                             <span><i class="fa fa-check f-s-40" aria-hidden="true"></i></span>
                                         </div>
                                         <div class="media-body media-text-right">
-                                            <h2><?php $sql="select * from users_orders WHERE status = 'closed' ";
-												$result=mysqli_query($db,$sql); 
-													$rws=mysqli_num_rows($result);
-													
-													echo $rws;?></h2>
+                                            <h2><?php echo admin_dashboard_count("SELECT COUNT(*) AS total FROM users_orders WHERE status = 'closed'"); ?></h2>
                                             <p class="m-b-0">Delivered Orders</p>
                                         </div>
                                     </div>
@@ -296,11 +292,7 @@ error_reporting(0);
                                             <span><i class="fa fa-times f-s-40" aria-hidden="true"></i></span>
                                         </div>
                                         <div class="media-body media-text-right">
-                                            <h2><?php $sql="select * from users_orders WHERE status = 'rejected' ";
-                                        $result=mysqli_query($db,$sql); 
-                                            $rws=mysqli_num_rows($result);
-                                            
-                                            echo $rws;?></h2>
+                                            <h2><?php echo admin_dashboard_count("SELECT COUNT(*) AS total FROM users_orders WHERE status = 'rejected'"); ?></h2>
                                             <p class="m-b-0">Cancelled Orders</p>
                                         </div>
                                     </div>
@@ -314,12 +306,7 @@ error_reporting(0);
                                             <span><i class="fa fa-usd f-s-40" aria-hidden="true"></i></span>
                                         </div>
                                         <div class="media-body media-text-right">
-                                            <h2><?php 
-                                        $result = mysqli_query($db, 'SELECT SUM(price) AS value_sum FROM users_orders WHERE status = "closed"'); 
-                                        $row = mysqli_fetch_assoc($result); 
-                                        $sum = $row['value_sum'];
-                                        echo $sum;
-                                        ?></h2>
+                                            <h2><?php echo admin_dashboard_earnings(); ?></h2>
                                             <p class="m-b-0">Total Earnings</p>
                                         </div>
                                     </div>
