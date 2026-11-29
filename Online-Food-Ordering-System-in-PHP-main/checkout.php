@@ -1,9 +1,11 @@
 <?php
 require_once __DIR__ . '/connection/session.php';
 require_once __DIR__ . '/connection/connect.php';
+require_once __DIR__ . '/connection/cart.php';
 
 $userId = app_require_active_customer($db);
 $cart = $_SESSION['cart_item'] ?? [];
+$cartRestaurantId = filter_var($_SESSION['cart_restaurant_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 $checkoutMessage = '';
 $cartRows = [];
 $totalCents = 0;
@@ -20,7 +22,7 @@ function checkout_price_cents(string $price): ?int
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     app_require_csrf_post();
 
-    if (!is_array($cart) || $cart === [] || count($cart) > 100) {
+    if (!is_array($cart) || $cart === [] || count($cart) > 100 || $cartRestaurantId === false || $cartRestaurantId === null) {
         http_response_code(400);
         exit('Your cart is empty or contains too many items.');
     }
@@ -31,7 +33,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         exit('Unable to place your order right now.');
     }
 
-    $dishQuery = mysqli_prepare($db, 'SELECT title, price FROM dishes WHERE d_id = ? LIMIT 1');
+    $dishQuery = mysqli_prepare($db, 'SELECT title, price, rs_id FROM dishes WHERE d_id = ? LIMIT 1');
     $orderInsert = mysqli_prepare($db, 'INSERT INTO users_orders (u_id, title, quantity, price) VALUES (?, ?, ?, ?)');
     if (!$dishQuery || !$orderInsert) {
         mysqli_rollback($db);
@@ -59,13 +61,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             error_log('Checkout dish lookup failed: ' . mysqli_stmt_error($dishQuery));
             break;
         }
-        mysqli_stmt_bind_result($dishQuery, $dishTitle, $dishPrice);
+        mysqli_stmt_bind_result($dishQuery, $dishTitle, $dishPrice, $dishRestaurantId);
         if (!mysqli_stmt_fetch($dishQuery)) {
             mysqli_stmt_free_result($dishQuery);
             $valid = false;
             break;
         }
         mysqli_stmt_free_result($dishQuery);
+
+        if ((int) $dishRestaurantId !== (int) $cartRestaurantId) {
+            $valid = false;
+            break;
+        }
 
         $priceString = (string) $dishPrice;
         $priceCents = checkout_price_cents($priceString);
@@ -99,7 +106,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         exit('Unable to place your order right now.');
     }
 
-    unset($_SESSION['cart_item']);
+    app_cart_clear($_SESSION);
     unset($_SESSION['csrf_token']);
     app_csrf_token();
     $_SESSION['order_success_notice'] = 'Your order has been placed successfully.';
@@ -107,10 +114,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     exit;
 }
 
-if (!is_array($cart) || $cart === [] || count($cart) > 100) {
+if (!is_array($cart) || $cart === [] || count($cart) > 100 || $cartRestaurantId === false || $cartRestaurantId === null) {
     $checkoutMessage = 'Your cart is empty. Please add menu items before checkout.';
 } else {
-    $dishQuery = mysqli_prepare($db, 'SELECT title, price FROM dishes WHERE d_id = ? LIMIT 1');
+    $dishQuery = mysqli_prepare($db, 'SELECT title, price, rs_id FROM dishes WHERE d_id = ? LIMIT 1');
     if (!$dishQuery) {
         error_log('Unable to prepare checkout summary query: ' . mysqli_error($db));
         $checkoutMessage = 'Your cart is temporarily unavailable. Please try again later.';
@@ -132,13 +139,17 @@ if (!is_array($cart) || $cart === [] || count($cart) > 100) {
                 error_log('Checkout summary lookup failed: ' . mysqli_stmt_error($dishQuery));
                 break;
             }
-            mysqli_stmt_bind_result($dishQuery, $dishTitle, $dishPrice);
+            mysqli_stmt_bind_result($dishQuery, $dishTitle, $dishPrice, $dishRestaurantId);
             if (!mysqli_stmt_fetch($dishQuery)) {
                 mysqli_stmt_free_result($dishQuery);
                 $checkoutMessage = 'A menu item in your cart is no longer available.';
                 break;
             }
             mysqli_stmt_free_result($dishQuery);
+            if ((int) $dishRestaurantId !== (int) $cartRestaurantId) {
+                $checkoutMessage = 'Your cart contains items from different restaurants. Please clear it and try again.';
+                break;
+            }
             $priceString = (string) $dishPrice;
             $priceCents = checkout_price_cents($priceString);
             if ($priceCents === null) {
