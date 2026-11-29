@@ -70,3 +70,25 @@ Author : MH RONY <br/> Website Link: https://developerrony.com <br /> GitHub Lin
 ![07](https://user-images.githubusercontent.com/78216965/220665318-818c7bff-ad34-4d6f-95ce-36eb34565047.png)
 
 ![08](https://user-images.githubusercontent.com/78216965/220665496-113b0bc2-009d-41a7-a70c-46e4fefc2682.png)
+
+## Customer security and cart request flow
+
+- Customer sessions are initialized through `connection/session.php` before page output. Session cookies are HttpOnly and SameSite=Lax; Secure is enabled when the request uses HTTPS.
+- Customer login and registration accept POST requests with the shared session CSRF token. Successful login rotates the session ID and CSRF token.
+- Logout uses a confirmation page on GET and performs the actual session/cookie cleanup only after a CSRF-protected POST.
+- Cart changes are handled as POST-only actions included by `dishes.php`. They use the shared CSRF token, validate item IDs and quantities, and load current product data from the database. An item must belong to the restaurant currently being viewed.
+- Checkout re-reads prices from the database and writes all order rows in a transaction. It does not trust cart-supplied prices.
+
+### Manual security verification checklist
+
+- [ ] Submit cart add/remove/empty requests without a CSRF token and confirm they are rejected.
+- [ ] Submit cart mutations using GET and confirm they are rejected.
+- [ ] Try to add a dish ID belonging to a different restaurant and confirm it is rejected.
+- [ ] Try invalid, array-shaped, zero, negative, and over-limit quantities.
+- [ ] Open `product-action.php` directly and confirm it does not expose the include-only controller.
+- [ ] Open logout confirmation with GET and confirm the session remains active until the CSRF-protected POST is submitted.
+- [ ] Confirm unsupported logout methods return HTTP 405.
+- [ ] Confirm login rotates the session ID and invalidates the previous ID.
+- [ ] Confirm disabled customer accounts cannot log in or continue protected account/order actions.
+
+These checks are a manual test plan; they are not represented as completed runtime tests.
