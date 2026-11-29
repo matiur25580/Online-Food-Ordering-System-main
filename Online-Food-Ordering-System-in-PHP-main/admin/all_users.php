@@ -7,9 +7,7 @@
                 <!DOCTYPE html>
                 <html lang="en">
                 <?php
-include("../connection/connect.php");
-error_reporting(0);
-session_start();
+require_once __DIR__ . "/../connection/connect.php";
 
 ?>
 
@@ -184,46 +182,44 @@ session_start();
                                                                 <th>Phone</th>
                                                                 <th>Address</th>
                                                                 <th>Reg-Date</th>
+                                                                <th>Account Status</th>
                                                                 <th>Action</th>
                                                             </tr>
                                                         </thead>
                                                         <tbody>
-                                                            <!-- /*!
-* Author Name: Matiur Rahaman.
-* GitHub link: https://github.com/matiur25580
-
-*/ -->
-
-
-                                                            <?php
-												$sql="SELECT * FROM users order by u_id desc";
-												$query=mysqli_query($db,$sql);
-												
-													if(!mysqli_num_rows($query) > 0 )
-														{
-															echo '<td colspan="7"><center>No Users</center></td>';
-														}
-													else
-														{				
-																	while($rows=mysqli_fetch_array($query))
-																		{
-																					
-																				
-																				
-																					echo ' <tr><td>'.$rows['username'].'</td>
-																								<td>'.$rows['f_name'].'</td>
-																								<td>'.$rows['l_name'].'</td>
-																								<td>'.$rows['email'].'</td>
-																								<td>'.$rows['phone'].'</td>
-																								<td>'.$rows['address'].'</td>																								
-																								<td>'.$rows['date'].'</td>
-																									 <td><form method="post" action="delete_users.php" onsubmit="return confirm(\'Delete this user?\');" style="display:inline"><input type="hidden" name="user_del" value="'.$rows['u_id'].'">'.admin_csrf_input().'<button type="submit" class="btn btn-danger btn-flat btn-addon btn-xs m-b-10" aria-label="Delete user"><i class="fa fa-trash-o" style="font-size:16px"></i></button></form> 
-																									 <a href="update_users.php?user_upd='.$rows['u_id'].'" " class="btn btn-info btn-flat btn-addon btn-sm m-b-10 m-l-5"><i class="fa fa-edit"></i></a>
-																									</td></tr>';
-																		}	
-														}
-											?>
-                                                        </tbody>
+<?php
+$userQuery = mysqli_query($db, 'SELECT u_id, username, f_name, l_name, email, phone, address, date, status FROM users ORDER BY u_id DESC');
+if (!$userQuery) {
+    error_log('Admin customer list query failed: ' . mysqli_error($db));
+    echo '<tr><td colspan="9">Unable to load customers right now.</td></tr>';
+} elseif (mysqli_num_rows($userQuery) === 0) {
+    echo '<tr><td colspan="9"><center>No users found.</center></td></tr>';
+} else {
+    while ($user = mysqli_fetch_assoc($userQuery)) {
+        $userId = (int) $user['u_id'];
+        $active = (int) $user['status'] === 1;
+        echo '<tr>';
+        echo '<td>' . admin_html_escape($user['username']) . '</td>';
+        echo '<td>' . admin_html_escape($user['f_name']) . '</td>';
+        echo '<td>' . admin_html_escape($user['l_name']) . '</td>';
+        echo '<td>' . admin_html_escape($user['email']) . '</td>';
+        echo '<td>' . admin_html_escape($user['phone']) . '</td>';
+        echo '<td>' . nl2br(admin_html_escape($user['address'])) . '</td>';
+        echo '<td>' . admin_html_escape($user['date']) . '</td>';
+        echo '<td>' . ($active ? 'Active' : 'Blocked') . '</td>';
+        echo '<td>';
+        echo '<form method="post" action="update_user_status.php" style="display:inline" onsubmit="return confirm(\'Change this customer account status?\');">';
+        echo '<input type="hidden" name="user_id" value="' . $userId . '">';
+        echo '<input type="hidden" name="status" value="' . ($active ? '0' : '1') . '">';
+        echo admin_csrf_input();
+        echo '<button type="submit" class="btn ' . ($active ? 'btn-warning' : 'btn-success') . ' btn-xs">' . ($active ? 'Block' : 'Unblock') . '</button>';
+        echo '</form> ';
+        echo '<a href="update_users.php?user_upd=' . $userId . '" class="btn btn-info btn-xs">Edit</a>';
+        echo '</td></tr>';
+    }
+}
+?>
+</tbody>
                                                     </table>
                                                 </div>
                                             </div>
