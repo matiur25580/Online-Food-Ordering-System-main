@@ -174,6 +174,7 @@ CREATE TABLE `users` (
 CREATE TABLE `users_orders` (
   `o_id` int NOT NULL,
   `u_id` int NOT NULL,
+  `rs_id` int DEFAULT NULL,
   `title` varchar(222) NOT NULL,
   `quantity` int NOT NULL,
   `price` decimal(10,2) NOT NULL,
@@ -233,7 +234,8 @@ ALTER TABLE `users`
 --
 ALTER TABLE `users_orders`
   ADD PRIMARY KEY (`o_id`),
-  ADD KEY `idx_users_orders_customer_date` (`u_id`, `date`, `o_id`);
+  ADD KEY `idx_users_orders_customer_date` (`u_id`, `date`, `o_id`),
+  ADD KEY `idx_orders_restaurant_date` (`rs_id`, `date`, `o_id`);
 
 --
 -- AUTO_INCREMENT for dumped tables
@@ -294,6 +296,9 @@ ALTER TABLE `dishes`
 ALTER TABLE `users_orders`
   ADD CONSTRAINT `fk_orders_customer`
   FOREIGN KEY (`u_id`) REFERENCES `users` (`u_id`)
+  ON UPDATE CASCADE ON DELETE RESTRICT,
+  ADD CONSTRAINT `fk_orders_restaurant`
+  FOREIGN KEY (`rs_id`) REFERENCES `restaurant` (`rs_id`)
   ON UPDATE CASCADE ON DELETE RESTRICT;
 
 ALTER TABLE `remark`

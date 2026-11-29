@@ -13,9 +13,10 @@ if (!$orderId) {
 }
 
 $sql = 'SELECT o.o_id, o.title, o.quantity, o.price, u.address AS address, o.date, o.status,
-               u.username
+               u.username, r.title AS restaurant_title
         FROM users_orders AS o
         INNER JOIN users AS u ON u.u_id = o.u_id
+        LEFT JOIN restaurant AS r ON r.rs_id = o.rs_id
         WHERE o.o_id = ?
         LIMIT 1';
 $stmt = mysqli_prepare($db, $sql);
@@ -102,6 +103,7 @@ $statusLabel = $statusLabels[$status] ?? 'Unknown';
                 <table class="table table-bordered">
                     <tbody>
                         <tr><th>Username</th><td><?= order_escape($order['username']) ?></td></tr>
+                        <tr><th>Restaurant</th><td><?= order_escape($order['restaurant_title'] ?? 'Legacy / unassigned') ?></td></tr>
                         <tr><th>Item</th><td><?= order_escape($order['title']) ?></td></tr>
                         <tr><th>Quantity</th><td><?= (int) $order['quantity'] ?></td></tr>
                         <tr><th>Price</th><td>$<?= order_escape($order['price']) ?></td></tr>

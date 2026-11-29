@@ -193,11 +193,11 @@ mysqli_stmt_bind_param($dishInsert, 'issds', $restaurantId, $dishTitle, $dishSlo
 assert_true(mysqli_stmt_execute($dishInsert), 'Unable to create valid dish fixture.');
 mysqli_stmt_close($dishInsert);
 
-$orderInsert = mysqli_prepare($db, 'INSERT INTO users_orders (u_id, title, quantity, price) VALUES (?, ?, ?, ?)');
+$orderInsert = mysqli_prepare($db, 'INSERT INTO users_orders (u_id, rs_id, title, quantity, price) VALUES (?, ?, ?, ?, ?)');
 $orderTitle = 'CI Test Dish';
 $quantity = 1;
 $orderPrice = 12.50;
-mysqli_stmt_bind_param($orderInsert, 'isid', $userId, $orderTitle, $quantity, $orderPrice);
+mysqli_stmt_bind_param($orderInsert, 'iisis', $userId, $restaurantId, $orderTitle, $quantity, $orderPrice);
 assert_true(mysqli_stmt_execute($orderInsert), 'Unable to create valid order fixture.');
 $orderId = mysqli_insert_id($db);
 mysqli_stmt_close($orderInsert);
@@ -244,6 +244,12 @@ assert_foreign_key_rejects($db,
     'Order-to-customer foreign key was not enforced.'
 );
 assert_foreign_key_rejects($db,
+    'INSERT INTO users_orders (u_id, rs_id, title, quantity, price) VALUES (?, 999999, ?, ?, ?)',
+    'isis',
+    [$userId, 'Orphan Restaurant Order', 1, 1.00],
+    'Order-to-restaurant foreign key was not enforced.'
+);
+assert_foreign_key_rejects($db,
     'INSERT INTO remark (frm_id, status, remark) VALUES (999999, ?, ?)',
     'ss',
     ['closed', 'Orphan remark'],
@@ -277,6 +283,11 @@ $legacySql = str_replace(
 );
 $legacySql = str_replace('ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;', 'ENGINE=InnoDB DEFAULT CHARSET=latin1;', $legacySql);
 $legacySql = str_replace(
+    "  `u_id` int NOT NULL,\n  `rs_id` int DEFAULT NULL,\n  `title` varchar(222) NOT NULL,",
+    "  `u_id` int NOT NULL,\n  `title` varchar(222) NOT NULL,",
+    $legacySql
+);
+$legacySql = str_replace(
     "  ADD PRIMARY KEY (`d_id`),\n  ADD KEY `idx_dishes_restaurant` (`rs_id`);",
     "  ADD PRIMARY KEY (`d_id`);",
     $legacySql
@@ -297,7 +308,7 @@ $legacySql = str_replace(
     $legacySql
 );
 $legacySql = str_replace(
-    "  ADD PRIMARY KEY (`o_id`),\n  ADD KEY `idx_users_orders_customer_date` (`u_id`, `date`, `o_id`);",
+    "  ADD PRIMARY KEY (`o_id`),\n  ADD KEY `idx_users_orders_customer_date` (`u_id`, `date`, `o_id`),\n  ADD KEY `idx_orders_restaurant_date` (`rs_id`, `date`, `o_id`);",
     "  ADD PRIMARY KEY (`o_id`);",
     $legacySql
 );
@@ -315,6 +326,9 @@ ALTER TABLE `dishes`
 ALTER TABLE `users_orders`
   ADD CONSTRAINT `fk_orders_customer`
   FOREIGN KEY (`u_id`) REFERENCES `users` (`u_id`)
+  ON UPDATE CASCADE ON DELETE RESTRICT,
+  ADD CONSTRAINT `fk_orders_restaurant`
+  FOREIGN KEY (`rs_id`) REFERENCES `restaurant` (`rs_id`)
   ON UPDATE CASCADE ON DELETE RESTRICT;
 
 ALTER TABLE `remark`
@@ -338,7 +352,6 @@ do {
 
 foreach ([
     '/Online-Food-Ordering-System-in-PHP-main/DATABASE FILE/migrations/001_admin_username_unique.sql',
-    '/Online-Food-Ordering-System-in-PHP-main/DATABASE FILE/migrations/002_relational_integrity.sql',
 ] as $migrationRelativePath) {
     $migrationSql = file_get_contents($root . $migrationRelativePath);
     assert_true(is_string($migrationSql), 'Unable to read migration ' . $migrationRelativePath);
@@ -355,12 +368,88 @@ foreach ([
     } while (true);
 }
 
+// Create legacy orders before migration 002. Only unambiguous title matches
+// should receive a restaurant ID; duplicate titles must remain unassigned.
+$legacyUserInsert = mysqli_prepare($legacyDb, 'INSERT INTO users (username, f_name, l_name, email, phone, password, address) VALUES (?, ?, ?, ?, ?, ?, ?)');
+$legacyUsername = 'legacy_ci_customer';
+$legacyFirst = 'Legacy';
+$legacyLast = 'Customer';
+$legacyEmail = 'legacy_ci_customer@example.test';
+$legacyPhone = '+911234567899';
+$legacyPasswordHash = password_hash('legacy-customer-password', PASSWORD_DEFAULT);
+$legacyAddress = 'Legacy test address';
+mysqli_stmt_bind_param($legacyUserInsert, 'sssssss', $legacyUsername, $legacyFirst, $legacyLast, $legacyEmail, $legacyPhone, $legacyPasswordHash, $legacyAddress);
+assert_true(mysqli_stmt_execute($legacyUserInsert), 'Unable to create legacy migration customer.');
+$legacyUserId = mysqli_insert_id($legacyDb);
+mysqli_stmt_close($legacyUserInsert);
+
+$uniqueDishResult = mysqli_query($legacyDb, 'SELECT title, MIN(rs_id) AS rs_id FROM dishes GROUP BY title HAVING COUNT(DISTINCT rs_id) = 1 LIMIT 1');
+$uniqueDish = $uniqueDishResult ? mysqli_fetch_assoc($uniqueDishResult) : null;
+assert_true(is_array($uniqueDish), 'Unable to find a unique dish title for legacy order backfill.');
+$legacyOrderInsert = mysqli_prepare($legacyDb, 'INSERT INTO users_orders (u_id, title, quantity, price) VALUES (?, ?, 1, 5.00)');
+$legacyUniqueTitle = (string) $uniqueDish['title'];
+mysqli_stmt_bind_param($legacyOrderInsert, 'is', $legacyUserId, $legacyUniqueTitle);
+assert_true(mysqli_stmt_execute($legacyOrderInsert), 'Unable to create legacy order fixture.');
+$legacyUniqueOrderId = mysqli_insert_id($legacyDb);
+mysqli_stmt_close($legacyOrderInsert);
+
+$restaurantIdsResult = mysqli_query($legacyDb, 'SELECT rs_id FROM restaurant ORDER BY rs_id LIMIT 2');
+$restaurantIds = [];
+while ($restaurantIdsResult && ($restaurantRow = mysqli_fetch_assoc($restaurantIdsResult))) {
+    $restaurantIds[] = (int) $restaurantRow['rs_id'];
+}
+assert_true(count($restaurantIds) === 2, 'Unable to find two restaurants for ambiguous title fixture.');
+$ambiguousTitle = 'Ambiguous Legacy Dish';
+$ambiguousSlogan = 'Migration fixture';
+$ambiguousPrice = 4.00;
+$ambiguousImage = 'legacy-ambiguous.jpg';
+$ambiguousDishInsert = mysqli_prepare($legacyDb, 'INSERT INTO dishes (rs_id, title, slogan, price, img) VALUES (?, ?, ?, ?, ?)');
+foreach ($restaurantIds as $restaurantIdForFixture) {
+    mysqli_stmt_bind_param($ambiguousDishInsert, 'issds', $restaurantIdForFixture, $ambiguousTitle, $ambiguousSlogan, $ambiguousPrice, $ambiguousImage);
+    assert_true(mysqli_stmt_execute($ambiguousDishInsert), 'Unable to create ambiguous dish fixture.');
+}
+mysqli_stmt_close($ambiguousDishInsert);
+$ambiguousOrderInsert = mysqli_prepare($legacyDb, 'INSERT INTO users_orders (u_id, title, quantity, price) VALUES (?, ?, 1, 4.00)');
+mysqli_stmt_bind_param($ambiguousOrderInsert, 'is', $legacyUserId, $ambiguousTitle);
+assert_true(mysqli_stmt_execute($ambiguousOrderInsert), 'Unable to create ambiguous legacy order fixture.');
+$ambiguousOrderId = mysqli_insert_id($legacyDb);
+mysqli_stmt_close($ambiguousOrderInsert);
+
+$attributionMigrationPath = $root . '/Online-Food-Ordering-System-in-PHP-main/DATABASE FILE/migrations/002_relational_integrity.sql';
+$attributionMigration = file_get_contents($attributionMigrationPath);
+assert_true(is_string($attributionMigration), 'Unable to read order restaurant attribution migration.');
+assert_true(mysqli_multi_query($legacyDb, $attributionMigration), 'Relational-integrity/order-attribution migration failed: ' . mysqli_error($legacyDb));
+do {
+    $attributionResult = mysqli_store_result($legacyDb);
+    if ($attributionResult instanceof mysqli_result) {
+        mysqli_free_result($attributionResult);
+    }
+    if (!mysqli_more_results($legacyDb)) {
+        break;
+    }
+    assert_true(mysqli_next_result($legacyDb), 'Relational-integrity/order-attribution migration execution failed: ' . mysqli_error($legacyDb));
+} while (true);
+
+$legacyBackfill = mysqli_prepare($legacyDb, 'SELECT rs_id FROM users_orders WHERE o_id = ? LIMIT 1');
+mysqli_stmt_bind_param($legacyBackfill, 'i', $legacyUniqueOrderId);
+assert_true(mysqli_stmt_execute($legacyBackfill), 'Unable to verify legacy order attribution.');
+mysqli_stmt_bind_result($legacyBackfill, $backfilledRestaurantId);
+assert_true(mysqli_stmt_fetch($legacyBackfill) && (int) $backfilledRestaurantId === (int) $uniqueDish['rs_id'], 'Unambiguous legacy order was not assigned to its restaurant.');
+mysqli_stmt_close($legacyBackfill);
+
+$ambiguousLookup = mysqli_prepare($legacyDb, 'SELECT rs_id FROM users_orders WHERE o_id = ? LIMIT 1');
+mysqli_stmt_bind_param($ambiguousLookup, 'i', $ambiguousOrderId);
+assert_true(mysqli_stmt_execute($ambiguousLookup), 'Unable to verify ambiguous legacy order attribution.');
+mysqli_stmt_bind_result($ambiguousLookup, $ambiguousRestaurantId);
+assert_true(mysqli_stmt_fetch($ambiguousLookup) && $ambiguousRestaurantId === null, 'Ambiguous legacy order must remain unassigned rather than guessing a restaurant.');
+mysqli_stmt_close($ambiguousLookup);
+
 $foreignKeyCountResult = mysqli_query(
     $legacyDb,
     "SELECT COUNT(*) AS total FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_TYPE = 'FOREIGN KEY'"
 );
 $foreignKeyCountRow = $foreignKeyCountResult ? mysqli_fetch_assoc($foreignKeyCountResult) : null;
-assert_true((int) ($foreignKeyCountRow['total'] ?? 0) === 4, 'Existing-database migration did not create all four foreign keys.');
+assert_true((int) ($foreignKeyCountRow['total'] ?? 0) === 5, 'Existing-database migration did not create all five foreign keys.');
 
 $uniqueIndexCountResult = mysqli_query(
     $legacyDb,

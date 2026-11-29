@@ -22,7 +22,7 @@ if (!mysqli_stmt_execute($stmt)) {
     mysqli_stmt_close($stmt);
     if ($errorNumber === 1451) {
         http_response_code(409);
-        exit('This restaurant still has menu items. Remove or reassign its menu items before deleting the restaurant.');
+        exit('This restaurant is still referenced by menu items or historical orders. Preserve those records before deleting the restaurant.');
     }
     http_response_code(500);
     exit('Unable to complete the request.');

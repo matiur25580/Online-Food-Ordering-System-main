@@ -69,7 +69,7 @@ if ($action === 'empty') {
         // A menu item can only be added from the restaurant currently being viewed.
         $stmt = mysqli_prepare(
             $db,
-            'SELECT d_id, title, price FROM dishes WHERE d_id = ? AND rs_id = ? LIMIT 1'
+            'SELECT d.d_id, d.title, d.price, r.title AS restaurant_title FROM dishes AS d INNER JOIN restaurant AS r ON r.rs_id = d.rs_id WHERE d.d_id = ? AND d.rs_id = ? LIMIT 1'
         );
         if (!$stmt) {
             error_log('Unable to prepare cart product lookup: ' . mysqli_error($db));
@@ -120,6 +120,8 @@ if ($action === 'empty') {
             'd_id' => (int) $product['d_id'],
             'quantity' => $existingQuantity + $quantity,
             'price' => (string) $product['price'],
+            'rs_id' => (int) $restaurantId,
+            'restaurant_title' => (string) $product['restaurant_title'],
         ];
     }
 }
