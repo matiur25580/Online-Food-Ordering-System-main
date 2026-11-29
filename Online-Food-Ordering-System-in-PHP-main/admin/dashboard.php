@@ -7,7 +7,7 @@
 */ -->
 <html lang="en">
 <?php
-include("../connection/connect.php");
+require_once __DIR__ . '/../connection/connect.php';
 error_reporting(0);
 ?>
 <!-- /*!
