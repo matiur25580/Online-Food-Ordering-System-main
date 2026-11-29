@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="en">
 <?php
+require_once __DIR__ . "/connection/session.php";
 include("connection/connect.php");
 require_once __DIR__ . "/connection/output.php";
 error_reporting(0);
-session_start();
 ?>
 <head>
     <meta charset="utf-8">
@@ -44,6 +44,7 @@ session_start();
 									
 									
 										echo  '<li class="nav-item"><a href="your_orders.php" class="nav-link active">My Orders</a> </li>';
+                                        echo  '<li class="nav-item"><a href="profile.php" class="nav-link active">My Profile</a> </li>';
 									echo  '<li class="nav-item"><a href="logout.php" class="nav-link active">Logout</a> </li>';
 							}
 
