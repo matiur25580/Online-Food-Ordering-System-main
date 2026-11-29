@@ -183,7 +183,7 @@ require_once __DIR__ . "/../connection/connect.php";
                                                                 <th>Title</th>
                                                                 <th>Quantity</th>
                                                                 <th>Price</th>
-                                                                <th>Address</th>
+                                                                <th>Customer Address</th>
                                                                 <th>Status</th>
                                                                 <th>Reg-Date</th>
                                                                 <th>Action</th>
@@ -194,7 +194,7 @@ require_once __DIR__ . "/../connection/connect.php";
 <?php
 $orderQuery = mysqli_query(
     $db,
-    'SELECT o.o_id, o.title, o.quantity, o.price, o.address, o.status, o.date, u.username
+    'SELECT o.o_id, o.title, o.quantity, o.price, u.address AS address, o.status, o.date, u.username
      FROM users_orders AS o
      INNER JOIN users AS u ON u.u_id = o.u_id
      ORDER BY o.o_id DESC'
