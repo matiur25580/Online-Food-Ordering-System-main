@@ -30,8 +30,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit'])) {
     $closing = trim((string) ($_POST['c_hr'] ?? ''));
     $days = trim((string) ($_POST['o_days'] ?? ''));
     $address = trim((string) ($_POST['address'] ?? ''));
-    if (!$categoryId || $title === '' || mb_strlen($title) > 150 || !filter_var($email, FILTER_VALIDATE_EMAIL) ||
-        $phone === '' || mb_strlen($phone) > 30 || !filter_var($url, FILTER_VALIDATE_URL) ||
+    $parsedUrl = filter_var($url, FILTER_VALIDATE_URL) ? parse_url($url) : false;
+    $urlScheme = is_array($parsedUrl) ? strtolower((string) ($parsedUrl['scheme'] ?? '')) : '';
+    if (!$categoryId || $title === '' || mb_strlen($title) > 150 ||
+        !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 222 ||
+        $phone === '' || mb_strlen($phone) > 30 || strlen($url) > 222 ||
+        !in_array($urlScheme, ['http', 'https'], true) ||
         $opening === '' || $closing === '' || $days === '' || $address === '' || mb_strlen($address) > 500) {
         $error = '<div class="alert alert-danger">Enter valid restaurant details.</div>';
     } else {
