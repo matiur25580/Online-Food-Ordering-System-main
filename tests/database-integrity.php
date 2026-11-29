@@ -25,6 +25,21 @@ assert_true($db instanceof mysqli, 'Unable to connect to the CI MySQL service.')
 assert_true(mysqli_set_charset($db, 'utf8mb4'), 'Unable to set the test database charset.');
 
 $root = dirname(__DIR__);
+require_once $root . '/Online-Food-Ordering-System-in-PHP-main/connection/cart.php';
+
+// A cart is bound to one restaurant; legacy ambiguous carts require clearing.
+$cartState = [];
+assert_true(app_cart_belongs_to_restaurant($cartState, 10), 'An empty cart should adopt its first restaurant.');
+assert_true(($cartState['cart_restaurant_id'] ?? null) === 10, 'The cart restaurant context was not stored.');
+$cartState['cart_item'][101] = ['d_id' => 101, 'quantity' => 1];
+assert_true(app_cart_belongs_to_restaurant($cartState, 10), 'The current restaurant should be allowed to add to its cart.');
+assert_true(!app_cart_belongs_to_restaurant($cartState, 11), 'A cart must reject items from a different restaurant.');
+$legacyCartState = ['cart_item' => [202 => ['d_id' => 202, 'quantity' => 1]]];
+assert_true(!app_cart_belongs_to_restaurant($legacyCartState, 10), 'A legacy cart without restaurant context must be rejected as ambiguous.');
+app_cart_clear($cartState);
+assert_true(!isset($cartState['cart_item']) && !isset($cartState['cart_restaurant_id']), 'Clearing a cart must remove both items and restaurant context.');
+assert_true(app_cart_belongs_to_restaurant($cartState, 11), 'A cleared cart should be able to adopt a new restaurant.');
+
 $sqlPath = $root . '/Online-Food-Ordering-System-in-PHP-main/DATABASE FILE/code_camp_bd_fos.sql';
 $sql = file_get_contents($sqlPath);
 assert_true(is_string($sql), 'Unable to read the SQL seed file.');
