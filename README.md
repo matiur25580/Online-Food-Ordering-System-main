@@ -42,6 +42,7 @@ The shared connection is in `Online-Food-Ordering-System-in-PHP-main/connection/
 - Use a dedicated least-privilege MySQL account with a strong password outside local development. Do not deploy with the XAMPP root/blank-password defaults or commit credentials.
 - Database connection diagnostics are written to the server error log; browser responses receive a generic message.
 - Customer order history uses a parameterized query, and order cancellation requires an authenticated POST with a session CSRF token and an order-ownership check.
+- The schema enforces unique customer usernames/emails and relational integrity between categories, restaurants, dishes, customers, orders and order remarks. Historical order records are restricted from accidental deletion.
 
 This is a legacy academic PHP/MySQL team project, not a verified production deployment. The documented personal contribution is the frontend home and menu UI.
 
@@ -115,7 +116,7 @@ php scripts/create_initial_admin.php
 
 The script is CLI-only and refuses to create an account if an admin already exists. It stores a `password_hash()` value and never prints the password. Keep the environment values out of source control and unset them after setup. The admin username has a unique database index.
 
-For an **existing database** imported before this change, back up the database, check for duplicate admin usernames, and apply `Online-Food-Ordering-System-in-PHP-main/DATABASE FILE/migrations/001_admin_username_unique.sql` once before running the bootstrap script (only if no admin account exists). Existing admin accounts remain intact; successful legacy MD5 logins are upgraded by the login flow.
+For an **existing database** imported before these changes, back up the database and review the preflight queries at the top of each migration. Resolve duplicate admin usernames before applying `001_admin_username_unique.sql`; resolve duplicate customer usernames/emails and orphaned relationship rows before applying `002_relational_integrity.sql`. Apply each migration once. The second migration adds foreign keys with `ON DELETE RESTRICT`, so categories/restaurants with dependent records cannot be accidentally deleted. Existing admin accounts remain intact; successful legacy MD5 logins are upgraded by the login flow.
 
 ## Product Gallery
 
