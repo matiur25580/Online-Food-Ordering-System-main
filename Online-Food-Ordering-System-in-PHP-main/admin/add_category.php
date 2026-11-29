@@ -274,11 +274,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit'])) {
 																					
 																				
 																				
-																					echo ' <tr><td>'.$rows['c_id'].'</td>
-																								<td>'.$rows['c_name'].'</td>
-																								<td>'.$rows['date'].'</td>
+																					echo ' <tr><td>' . (int) $rows['c_id'] . '</td>
+                                                        <td>' . htmlspecialchars((string) $rows['c_name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</td>
+                                                        <td>' . htmlspecialchars((string) $rows['date'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</td>
 																								
-																									 <td><form method="post" action="delete_category.php" onsubmit="return confirm(\'Delete this category?\');" style="display:inline"><input type="hidden" name="cat_del" value="'.$rows['c_id'].'">'.admin_csrf_input().'<button type="submit" class="btn btn-danger btn-flat btn-addon btn-xs m-b-10" aria-label="Delete category"><i class="fa fa-trash-o" style="font-size:16px"></i></button></form> 
+																									 <td><form method="post" action="delete_category.php" onsubmit="return confirm(\'Delete this category?\');" style="display:inline"><input type="hidden" name="cat_del" value="'.(int) $rows['c_id'].'">'.admin_csrf_input().'<button type="submit" class="btn btn-danger btn-flat btn-addon btn-xs m-b-10" aria-label="Delete category"><i class="fa fa-trash-o" style="font-size:16px"></i></button></form> 
 																									 <a href="update_category.php?cat_upd='.$rows['c_id'].'" " class="btn btn-info btn-flat btn-addon btn-sm m-b-10 m-l-5"><i class="fa fa-edit"></i></a>
 																									</td></tr>';
 																					 

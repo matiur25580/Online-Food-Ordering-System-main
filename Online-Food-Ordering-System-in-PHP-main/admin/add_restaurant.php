@@ -367,7 +367,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit'])) {
 													$res=mysqli_query($db, $ssql); 
 													while($row=mysqli_fetch_array($res))  
 													{
-                                                       echo' <option value="'.$row['c_id'].'">'.$row['c_name'].'</option>';;
+                                                       echo '<option value="' . (int) $row['c_id'] . '">' . htmlspecialchars((string) $row['c_name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</option>';
 													}  
                                                  
 													?>
