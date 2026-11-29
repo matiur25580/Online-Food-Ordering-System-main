@@ -6,6 +6,8 @@ if (!defined('APP_DISHES_CART_CONTEXT') || !isset($db) || !($db instanceof mysql
     exit('Not found.');
 }
 
+require_once __DIR__ . '/connection/cart.php';
+
 // The controller is included on every menu page request; no action means render normally.
 if (!array_key_exists('action', $_GET)) {
     return;
@@ -41,7 +43,7 @@ if (!isset($_SESSION['cart_item']) || !is_array($_SESSION['cart_item'])) {
 }
 
 if ($action === 'empty') {
-    unset($_SESSION['cart_item']);
+    app_cart_clear($_SESSION);
 } else {
     $productId = filter_var(
         $_GET['id'] ?? null,
@@ -54,7 +56,14 @@ if ($action === 'empty') {
     }
 
     if ($action === 'remove') {
+        if (!app_cart_belongs_to_restaurant($_SESSION, $restaurantId)) {
+            http_response_code(409);
+            exit('Your cart belongs to another restaurant or needs to be cleared.');
+        }
         unset($_SESSION['cart_item'][$productId]);
+        if ($_SESSION['cart_item'] === []) {
+            app_cart_clear($_SESSION);
+        }
     } elseif ($action === 'add') {
         $quantity = filter_var(
             $_POST['quantity'] ?? null,
@@ -90,6 +99,11 @@ if ($action === 'empty') {
         if (!$product) {
             http_response_code(404);
             exit('This menu item is not available at the selected restaurant.');
+        }
+
+        if (!app_cart_belongs_to_restaurant($_SESSION, $restaurantId)) {
+            http_response_code(409);
+            exit('Your cart already contains items from another restaurant. Clear your cart before ordering here.');
         }
 
         $existingItem = $_SESSION['cart_item'][$productId] ?? null;
