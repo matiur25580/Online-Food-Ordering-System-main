@@ -44,9 +44,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit'])) {
                 if (mysqli_stmt_execute($stmt)) {
                     $success = '<div class="alert alert-success">New restaurant added successfully.</div>';
                 } else {
+                    $errorNumber = mysqli_stmt_errno($stmt);
                     @unlink(__DIR__ . '/Res_img/' . $image);
-                    error_log('Restaurant insert failed: ' . mysqli_stmt_error($stmt));
-                    $error = '<div class="alert alert-danger">Unable to save the restaurant. Please try again.</div>';
+                    error_log('Restaurant insert failed with database error ' . $errorNumber);
+                    $error = $errorNumber === 1452
+                        ? '<div class="alert alert-danger">The selected category no longer exists. Refresh the page and choose an available category.</div>'
+                        : '<div class="alert alert-danger">Unable to save the restaurant. Please try again.</div>';
                 }
                 mysqli_stmt_close($stmt);
             }
