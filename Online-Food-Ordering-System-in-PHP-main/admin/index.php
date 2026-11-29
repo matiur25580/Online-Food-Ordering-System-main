@@ -12,6 +12,13 @@ if (isset($_SESSION['adm_id'])) {
     session_regenerate_id(true);
 }
 
+$requestMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+if (!in_array($requestMethod, ['GET', 'HEAD', 'POST'], true)) {
+    http_response_code(405);
+    header('Allow: GET, HEAD, POST');
+    exit('Method not allowed.');
+}
+
 $loginMessage = '';
 $csrfToken = app_csrf_token();
 
