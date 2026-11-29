@@ -4,12 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/connection/session.php';
 require_once __DIR__ . '/connection/connect.php';
 
-if (empty($_SESSION['user_id']) || !is_numeric($_SESSION['user_id']) || (int) $_SESSION['user_id'] < 1) {
-    header('Location: login.php');
-    exit;
-}
-
-$userId = (int) $_SESSION['user_id'];
+$userId = app_require_active_customer($db);
 $message = '';
 $csrfToken = app_csrf_token();
 
@@ -88,10 +83,8 @@ $profile = $result ? mysqli_fetch_assoc($result) : null;
 mysqli_stmt_close($stmt);
 
 if (!$profile) {
-    unset($_SESSION['user_id']);
-    session_regenerate_id(true);
-    header('Location: login.php?account=unavailable', true, 303);
-    exit;
+    http_response_code(404);
+    exit('Customer profile not found.');
 }
 
 function customer_profile_escape($value): string
