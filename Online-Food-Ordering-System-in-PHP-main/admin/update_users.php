@@ -75,16 +75,24 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                         }
                     } else {
                         $passwordHash = password_hash($password, PASSWORD_DEFAULT);
-                        $update = mysqli_prepare(
+                        if ($passwordHash === false) {
+                            http_response_code(500);
+                            $error = 'Unable to update this customer right now.';
+                            $update = false;
+                        } else {
+                            $update = mysqli_prepare(
                             $db,
                             'UPDATE users SET username = ?, f_name = ?, l_name = ?, email = ?, phone = ?, password = ? WHERE u_id = ?'
                         );
-                        if ($update) {
-                            mysqli_stmt_bind_param($update, 'ssssssi', $username, $firstName, $lastName, $email, $phone, $passwordHash, $userId);
+                            if ($update) {
+                                mysqli_stmt_bind_param($update, 'ssssssi', $username, $firstName, $lastName, $email, $phone, $passwordHash, $userId);
+                            }
                         }
                     }
 
-                    if (!$update) {
+                    if (!$update && $error !== '') {
+                        // Password hashing failed; retain the error and do not execute an update.
+                    } elseif (!$update) {
                         error_log('Admin customer update prepare failed: ' . mysqli_error($db));
                         http_response_code(500);
                         $error = 'Unable to update this customer right now.';
@@ -135,7 +143,7 @@ if (!$customer) {
 
 function admin_customer_edit_escape($value): string
 {
-    return htmlspecialchars((string) ($value ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    return htmlspecialchars(is_scalar($value) ? (string) $value : '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 ?>
 <!doctype html>
