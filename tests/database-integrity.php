@@ -364,7 +364,7 @@ assert_true((int) ($foreignKeyCountRow['total'] ?? 0) === 4, 'Existing-database 
 
 $uniqueIndexCountResult = mysqli_query(
     $legacyDb,
-    "SELECT COUNT(DISTINCT INDEX_NAME) AS total FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND NON_UNIQUE = 0 AND INDEX_NAME IN ('uq_admin_username', 'uq_users_username', 'uq_users_email')"
+    "SELECT COUNT(DISTINCT INDEX_NAME) AS total FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND NON_UNIQUE = 0 AND INDEX_NAME IN ('uq_admin_username', 'uq_admin_email', 'uq_users_username', 'uq_users_email')"
 );
 $uniqueIndexCountRow = $uniqueIndexCountResult ? mysqli_fetch_assoc($uniqueIndexCountResult) : null;
 assert_true((int) ($uniqueIndexCountRow['total'] ?? 0) === 4, 'Existing-database migrations did not create all four unique admin/customer username/email indexes.');
