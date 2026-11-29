@@ -234,27 +234,6 @@ ALTER TABLE `users_orders`
   ADD PRIMARY KEY (`o_id`),
   ADD KEY `idx_users_orders_customer_date` (`u_id`, `date`, `o_id`);
 
--- Enforce the relationships after all referenced primary keys exist.
-ALTER TABLE `restaurant`
-  ADD CONSTRAINT `fk_restaurant_category`
-  FOREIGN KEY (`c_id`) REFERENCES `res_category` (`c_id`)
-  ON UPDATE CASCADE ON DELETE RESTRICT;
-
-ALTER TABLE `dishes`
-  ADD CONSTRAINT `fk_dishes_restaurant`
-  FOREIGN KEY (`rs_id`) REFERENCES `restaurant` (`rs_id`)
-  ON UPDATE CASCADE ON DELETE RESTRICT;
-
-ALTER TABLE `users_orders`
-  ADD CONSTRAINT `fk_orders_customer`
-  FOREIGN KEY (`u_id`) REFERENCES `users` (`u_id`)
-  ON UPDATE CASCADE ON DELETE RESTRICT;
-
-ALTER TABLE `remark`
-  ADD CONSTRAINT `fk_remark_order`
-  FOREIGN KEY (`frm_id`) REFERENCES `users_orders` (`o_id`)
-  ON UPDATE CASCADE ON DELETE RESTRICT;
-
 --
 -- AUTO_INCREMENT for dumped tables
 
@@ -300,6 +279,27 @@ ALTER TABLE `users`
 --
 ALTER TABLE `users_orders`
   MODIFY `o_id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=23;
+-- Enforce the relationships after all referenced primary keys exist.
+ALTER TABLE `restaurant`
+  ADD CONSTRAINT `fk_restaurant_category`
+  FOREIGN KEY (`c_id`) REFERENCES `res_category` (`c_id`)
+  ON UPDATE CASCADE ON DELETE RESTRICT;
+
+ALTER TABLE `dishes`
+  ADD CONSTRAINT `fk_dishes_restaurant`
+  FOREIGN KEY (`rs_id`) REFERENCES `restaurant` (`rs_id`)
+  ON UPDATE CASCADE ON DELETE RESTRICT;
+
+ALTER TABLE `users_orders`
+  ADD CONSTRAINT `fk_orders_customer`
+  FOREIGN KEY (`u_id`) REFERENCES `users` (`u_id`)
+  ON UPDATE CASCADE ON DELETE RESTRICT;
+
+ALTER TABLE `remark`
+  ADD CONSTRAINT `fk_remark_order`
+  FOREIGN KEY (`frm_id`) REFERENCES `users_orders` (`o_id`)
+  ON UPDATE CASCADE ON DELETE RESTRICT;
+
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
