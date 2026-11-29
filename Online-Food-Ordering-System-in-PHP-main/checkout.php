@@ -118,7 +118,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 if (!is_array($cart) || $cart === [] || count($cart) > 100) {
     $checkoutMessage = 'Your cart is empty. Please add menu items before checkout.';
 } else {
-    $dishQuery = mysqli_prepare($db, 'SELECT title, price FROM dishes WHERE d_id = ? LIMIT 1');
+    $dishQuery = mysqli_prepare($db, 'SELECT d.title, d.price, d.rs_id, r.title AS restaurant_title FROM dishes AS d INNER JOIN restaurant AS r ON r.rs_id = d.rs_id WHERE d.d_id = ? LIMIT 1');
     if (!$dishQuery) {
         error_log('Unable to prepare checkout summary query: ' . mysqli_error($db));
         $checkoutMessage = 'Your cart is temporarily unavailable. Please try again later.';
