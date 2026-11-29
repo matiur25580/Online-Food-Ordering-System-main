@@ -94,6 +94,13 @@ Author : MH RONY <br/> Website Link: https://developerrony.com <br /> GitHub Lin
 These checks are a manual test plan; they are not represented as completed runtime tests.
 
 
+## Single-restaurant cart boundary
+
+- An active cart is bound to the first restaurant from which an item is added. Attempts to add or remove items through a different restaurant context are rejected.
+- Checkout re-reads every dish and verifies its current restaurant matches the cart's recorded restaurant before inserting any order rows.
+- Emptying a cart clears both its items and restaurant context. Legacy non-empty carts without a restaurant context are treated as ambiguous and must be cleared before checkout.
+- Automated integration coverage verifies restaurant binding, cross-restaurant rejection, legacy-cart rejection, and clean reset behavior.
+
 ## Customer order cancellation history
 
 - Customers can cancel only their own pending orders. The cancellation endpoint verifies ownership and status under a database row lock.
