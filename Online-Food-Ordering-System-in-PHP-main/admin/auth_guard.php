@@ -4,7 +4,6 @@
  * Include before any response output.
  */
 require_once __DIR__ . '/../connection/session.php';
-require_once __DIR__ . '/../connection/connect.php';
 
 $adminSessionId = $_SESSION['adm_id'] ?? null;
 if ((!is_int($adminSessionId) && !(is_string($adminSessionId) && ctype_digit($adminSessionId))) ||
@@ -12,6 +11,8 @@ if ((!is_int($adminSessionId) && !(is_string($adminSessionId) && ctype_digit($ad
     header('Location: index.php');
     exit;
 }
+
+require_once __DIR__ . '/../connection/connect.php';
 
 $adminSessionId = (int) $adminSessionId;
 $adminLookup = mysqli_prepare($db, 'SELECT adm_id FROM admin WHERE adm_id = ? LIMIT 1');
