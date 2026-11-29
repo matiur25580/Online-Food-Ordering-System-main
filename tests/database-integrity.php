@@ -184,7 +184,12 @@ function assert_foreign_key_rejects(mysqli $db, string $sql, string $types, arra
 {
     $statement = mysqli_prepare($db, $sql);
     assert_true($statement instanceof mysqli_stmt, 'Unable to prepare foreign-key test: ' . $message);
-    mysqli_stmt_bind_param($statement, $types, ...$values);
+    $arguments = [$statement, $types];
+    foreach ($values as $index => $value) {
+        $values[$index] = $value;
+        $arguments[] = &$values[$index];
+    }
+    assert_true(call_user_func_array('mysqli_stmt_bind_param', $arguments), 'Unable to bind foreign-key test parameters.');
     $ok = mysqli_stmt_execute($statement);
     $errno = mysqli_stmt_errno($statement);
     mysqli_stmt_close($statement);
