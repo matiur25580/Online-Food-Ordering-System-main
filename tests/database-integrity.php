@@ -213,7 +213,7 @@ mysqli_stmt_bind_param($pendingOrderInsert, 'isid', $userId, $pendingTitle, $pen
 assert_true(mysqli_stmt_execute($pendingOrderInsert), 'Unable to create pending cancellation fixture.');
 $pendingOrderId = mysqli_insert_id($db);
 mysqli_stmt_close($pendingOrderInsert);
-assert_true(customer_cancel_order($db, $userId, $pendingOrderId) === 'cancelled', 'A customer's pending order should be cancellable.');
+assert_true(customer_cancel_order($db, $userId, $pendingOrderId) === 'cancelled', "A customer pending order should be cancellable.");
 $cancelledLookup = mysqli_prepare($db, 'SELECT status FROM users_orders WHERE o_id = ? AND u_id = ?');
 mysqli_stmt_bind_param($cancelledLookup, 'ii', $pendingOrderId, $userId);
 assert_true(mysqli_stmt_execute($cancelledLookup), 'Unable to verify customer cancellation status.');
