@@ -28,6 +28,13 @@ $root = dirname(__DIR__);
 require_once $root . '/Online-Food-Ordering-System-in-PHP-main/connection/cart.php';
 require_once $root . '/Online-Food-Ordering-System-in-PHP-main/connection/checkout.php';
 require_once $root . '/Online-Food-Ordering-System-in-PHP-main/connection/rate_limit.php';
+require_once $root . '/Online-Food-Ordering-System-in-PHP-main/connection/session.php';
+assert_true(app_csrf_request_is_valid('POST', 'csrf-token-value', 'csrf-token-value'), 'A matching POST CSRF token must be accepted.');
+assert_true(!app_csrf_request_is_valid('GET', 'csrf-token-value', 'csrf-token-value'), 'A state-changing GET request must be rejected even with a matching token.');
+assert_true(!app_csrf_request_is_valid('POST', 'attacker-token', 'csrf-token-value'), 'A mismatched CSRF token must be rejected.');
+assert_true(!app_csrf_request_is_valid('POST', ['csrf-token-value'], 'csrf-token-value'), 'Non-string CSRF input must be rejected.');
+assert_true(!app_csrf_request_is_valid('POST', 'csrf-token-value', ''), 'An absent CSRF session token must be rejected.');
+
 $customerLoginSource = file_get_contents($root . '/Online-Food-Ordering-System-in-PHP-main/login.php');
 $adminLoginSource = file_get_contents($root . '/Online-Food-Ordering-System-in-PHP-main/admin/index.php');
 $registrationSource = file_get_contents($root . '/Online-Food-Ordering-System-in-PHP-main/registration.php');
