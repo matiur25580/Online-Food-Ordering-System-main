@@ -28,6 +28,33 @@ $root = dirname(__DIR__);
 require_once $root . '/Online-Food-Ordering-System-in-PHP-main/connection/cart.php';
 require_once $root . '/Online-Food-Ordering-System-in-PHP-main/connection/checkout.php';
 require_once $root . '/Online-Food-Ordering-System-in-PHP-main/connection/rate_limit.php';
+$customerLoginSource = file_get_contents($root . '/Online-Food-Ordering-System-in-PHP-main/login.php');
+$adminLoginSource = file_get_contents($root . '/Online-Food-Ordering-System-in-PHP-main/admin/index.php');
+$registrationSource = file_get_contents($root . '/Online-Food-Ordering-System-in-PHP-main/registration.php');
+assert_true(is_string($customerLoginSource) && str_contains($customerLoginSource, "app_require_auth_rate_limit($db, 'customer-login'"), 'Customer login must use the shared rate limiter.');
+assert_true(is_string($adminLoginSource) && str_contains($adminLoginSource, "app_require_auth_rate_limit($db, 'admin-login'"), 'Admin login must use the shared rate limiter.');
+assert_true(is_string($registrationSource) && str_contains($registrationSource, "app_require_auth_rate_limit($db, 'customer-registration'"), 'Customer registration must use the shared rate limiter.');
+
+$adminMutationFiles = [
+    'admin/delete_orders.php', 'admin/delete_menu.php', 'admin/delete_users.php',
+    'admin/delete_category.php', 'admin/delete_restaurant.php', 'admin/order_update.php',
+    'admin/add_category.php', 'admin/add_menu.php', 'admin/add_restaurant.php',
+    'admin/update_category.php', 'admin/update_menu.php', 'admin/update_restaurant.php',
+    'admin/update_users.php', 'admin/update_user_status.php', 'admin/logout.php',
+];
+foreach ($adminMutationFiles as $relativePath) {
+    $source = file_get_contents($root . '/Online-Food-Ordering-System-in-PHP-main/' . $relativePath);
+    assert_true(is_string($source), 'Unable to read protected admin mutation: ' . $relativePath);
+    assert_true(str_contains($source, "require_once __DIR__ . '/auth_guard.php'"), 'Admin mutation must use the centralized identity guard: ' . $relativePath);
+    assert_true(str_contains($source, 'admin_require_csrf_post()'), 'Admin mutation must require POST and CSRF: ' . $relativePath);
+}
+$adminGuardSource = file_get_contents($root . '/Online-Food-Ordering-System-in-PHP-main/admin/auth_guard.php');
+assert_true(is_string($adminGuardSource) && str_contains($adminGuardSource, 'getimagesize(') && str_contains($adminGuardSource, 'new finfo(FILEINFO_MIME_TYPE)') && str_contains($adminGuardSource, 'move_uploaded_file('), 'Admin uploads must validate detected image content and use a generated destination.');
+assert_true(str_contains($adminGuardSource, '1024 * 1024'), 'Admin image uploads must enforce the one-megabyte size limit.');
+$customerDeleteSource = file_get_contents($root . '/Online-Food-Ordering-System-in-PHP-main/delete_orders.php');
+assert_true(is_string($customerDeleteSource) && str_contains($customerDeleteSource, 'app_require_csrf_post()') && str_contains($customerDeleteSource, 'INPUT_POST'), 'Customer order cancellation must be POST-only and CSRF-protected.');
+
+
 
 // A cart is bound to one restaurant; legacy ambiguous carts require clearing.
 $cartState = [];
