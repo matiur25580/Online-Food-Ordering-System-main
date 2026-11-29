@@ -2,6 +2,7 @@
 require_once __DIR__ . '/connection/session.php';
 require_once __DIR__ . '/connection/connect.php';
 require_once __DIR__ . '/connection/cart.php';
+require_once __DIR__ . '/connection/checkout.php';
 
 $userId = app_require_active_customer($db);
 $cart = $_SESSION['cart_item'] ?? [];
@@ -10,110 +11,31 @@ $checkoutMessage = '';
 $cartRows = [];
 $totalCents = 0;
 
-function checkout_price_cents(string $price): ?int
-{
-    if (!preg_match('/^(0|[1-9][0-9]{0,7})(?:\.([0-9]{1,2}))?$/', $price, $matches)) {
-        return null;
-    }
-    $fraction = str_pad($matches[2] ?? '', 2, '0');
-    return ((int) $matches[1] * 100) + (int) $fraction;
-}
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     app_require_csrf_post();
 
-    if (!is_array($cart) || $cart === [] || count($cart) > 100 || $cartRestaurantId === false || $cartRestaurantId === null) {
-        http_response_code(400);
-        exit('Your cart is empty or contains too many items.');
-    }
+    $result = app_place_customer_order(
+        $db,
+        $userId,
+        is_array($cart) ? $cart : [],
+        is_int($cartRestaurantId) ? $cartRestaurantId : null
+    );
 
-    if (!mysqli_begin_transaction($db)) {
-        error_log('Unable to start checkout transaction: ' . mysqli_error($db));
-        http_response_code(500);
-        exit('Unable to place your order right now.');
-    }
-
-    $dishQuery = mysqli_prepare($db, 'SELECT title, price, rs_id FROM dishes WHERE d_id = ? LIMIT 1 FOR UPDATE');
-    $orderInsert = mysqli_prepare($db, 'INSERT INTO users_orders (u_id, title, quantity, price) VALUES (?, ?, ?, ?)');
-    if (!$dishQuery || !$orderInsert) {
-        mysqli_rollback($db);
-        error_log('Unable to prepare checkout statements: ' . mysqli_error($db));
-        http_response_code(500);
-        exit('Unable to place your order right now.');
-    }
-
-    $valid = true;
-    foreach ($cart as $item) {
-        if (!is_array($item)) {
-            $valid = false;
-            break;
-        }
-        $dishId = filter_var($item['d_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        $quantity = filter_var($item['quantity'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 99]]);
-        if ($dishId === false || $quantity === false) {
-            $valid = false;
-            break;
-        }
-
-        mysqli_stmt_bind_param($dishQuery, 'i', $dishId);
-        if (!mysqli_stmt_execute($dishQuery)) {
-            $valid = false;
-            error_log('Checkout dish lookup failed: ' . mysqli_stmt_error($dishQuery));
-            break;
-        }
-        mysqli_stmt_bind_result($dishQuery, $dishTitle, $dishPrice, $dishRestaurantId);
-        if (!mysqli_stmt_fetch($dishQuery)) {
-            mysqli_stmt_free_result($dishQuery);
-            $valid = false;
-            break;
-        }
-        mysqli_stmt_free_result($dishQuery);
-
-        if ((int) $dishRestaurantId !== (int) $cartRestaurantId) {
-            $valid = false;
-            break;
-        }
-
-        $priceString = (string) $dishPrice;
-        $priceCents = checkout_price_cents($priceString);
-        if ($priceCents === null) {
-            $valid = false;
-            error_log('Checkout encountered an invalid dish price.');
-            break;
-        }
-
-        mysqli_stmt_bind_param($orderInsert, 'isis', $userId, $dishTitle, $quantity, $priceString);
-        if (!mysqli_stmt_execute($orderInsert)) {
-            $valid = false;
-            error_log('Checkout order insert failed: ' . mysqli_stmt_error($orderInsert));
-            break;
-        }
-    }
-
-    mysqli_stmt_close($dishQuery);
-    mysqli_stmt_close($orderInsert);
-
-    if (!$valid) {
-        mysqli_rollback($db);
-        http_response_code(400);
-        exit('Your cart contains an invalid or unavailable item. Please review it and try again.');
-    }
-
-    if (!mysqli_commit($db)) {
-        mysqli_rollback($db);
-        error_log('Checkout transaction commit failed: ' . mysqli_error($db));
-        http_response_code(500);
-        exit('Unable to place your order right now.');
+    if ($result !== 'placed') {
+        http_response_code($result === 'invalid' ? 400 : 500);
+        exit($result === 'invalid'
+            ? 'Your cart contains an invalid or unavailable item. Please review it and try again.'
+            : 'Unable to place your order right now.');
     }
 
     app_cart_clear($_SESSION);
     unset($_SESSION['csrf_token']);
     app_csrf_token();
     $_SESSION['order_success_notice'] = 'Your order has been placed successfully.';
-    header('Location: your_orders.php');
+    header('Location: your_orders.php', true, 303);
     exit;
 }
-
 if (!is_array($cart) || $cart === [] || count($cart) > 100 || $cartRestaurantId === false || $cartRestaurantId === null) {
     $checkoutMessage = 'Your cart is empty. Please add menu items before checkout.';
 } else {
