@@ -27,6 +27,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
+          extensions: mysqli
 
       - name: Lint all PHP files
         shell: bash
@@ -34,3 +35,38 @@ jobs:
           set -euo pipefail
           find . -type f -name '*.php' -not -path './vendor/*' -print0 \
             | xargs -0 -r -n1 php -l
+
+  database-integration:
+    name: MySQL schema and admin bootstrap
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: food_order_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DB_HOST: 127.0.0.1
+      DB_USER: root
+      DB_PASSWORD: root
+      DB_NAME: food_order_ci
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mysqli
+
+      - name: Verify SQL schema, constraints and initial admin bootstrap
+        run: php tests/database-integrity.php
