@@ -174,7 +174,7 @@ function admin_dashboard_earnings(): string
                                             <span><i class="fa fa-home f-s-40 "></i></span>
                                         </div>
                                         <div class="media-body media-text-right">
-                                            <h2><?php echo admin_dashboard_count("restaurant"); ?></h2>
+                                            <h2><?php echo admin_dashboard_count("SELECT * FROM restaurant"); ?></h2>
                                             <p class="m-b-0">Restaurants</p>
                                         </div>
                                     </div>
@@ -188,7 +188,7 @@ function admin_dashboard_earnings(): string
                                             <span><i class="fa fa-cutlery f-s-40" aria-hidden="true"></i></span>
                                         </div>
                                         <div class="media-body media-text-right">
-                                            <h2><?php echo admin_dashboard_count("dishes"); ?></h2>
+                                            <h2><?php echo admin_dashboard_count("SELECT * FROM dishes"); ?></h2>
                                             <p class="m-b-0">Dishes</p>
                                         </div>
                                     </div>
@@ -207,7 +207,7 @@ function admin_dashboard_earnings(): string
                                             <span><i class="fa fa-users f-s-40"></i></span>
                                         </div>
                                         <div class="media-body media-text-right">
-                                            <h2><?php echo admin_dashboard_count("users"); ?></h2>
+                                            <h2><?php echo admin_dashboard_count("SELECT * FROM users"); ?></h2>
                                             <p class="m-b-0">Users</p>
                                         </div>
                                     </div>
@@ -226,7 +226,7 @@ function admin_dashboard_earnings(): string
                                             <span><i class="fa fa-shopping-cart f-s-40" aria-hidden="true"></i></span>
                                         </div>
                                         <div class="media-body media-text-right">
-                                            <h2><?php echo admin_dashboard_count("users_orders"); ?></h2>
+                                            <h2><?php echo admin_dashboard_count("SELECT * FROM users_orders"); ?></h2>
                                             <p class="m-b-0">Total Orders</p>
                                         </div>
                                     </div>
@@ -242,7 +242,7 @@ function admin_dashboard_earnings(): string
                                             <span><i class="fa fa-th-large f-s-40" aria-hidden="true"></i></span>
                                         </div>
                                         <div class="media-body media-text-right">
-                                            <h2><?php echo admin_dashboard_count("res_category"); ?></h2>
+                                            <h2><?php echo admin_dashboard_count("SELECT * FROM res_category"); ?></h2>
                                             <p class="m-b-0">Restro Categories</p>
                                         </div>
                                     </div>
@@ -261,7 +261,7 @@ function admin_dashboard_earnings(): string
                                             <span><i class="fa fa-spinner f-s-40" aria-hidden="true"></i></span>
                                         </div>
                                         <div class="media-body media-text-right">
-                                            <h2><?php echo admin_dashboard_count("users_orders WHERE status = 'in process'"); ?></h2>
+                                            <h2><?php echo admin_dashboard_count("SELECT * FROM users_orders WHERE status = 'in process'"); ?></h2>
                                             <p class="m-b-0">Processing Orders</p>
                                         </div>
                                     </div>
@@ -275,7 +275,7 @@ function admin_dashboard_earnings(): string
                                             <span><i class="fa fa-check f-s-40" aria-hidden="true"></i></span>
                                         </div>
                                         <div class="media-body media-text-right">
-                                            <h2><?php echo admin_dashboard_count("users_orders WHERE status = 'closed'"); ?></h2>
+                                            <h2><?php echo admin_dashboard_count("SELECT * FROM users_orders WHERE status = 'closed'"); ?></h2>
                                             <p class="m-b-0">Delivered Orders</p>
                                         </div>
                                     </div>
@@ -291,7 +291,7 @@ function admin_dashboard_earnings(): string
                                             <span><i class="fa fa-times f-s-40" aria-hidden="true"></i></span>
                                         </div>
                                         <div class="media-body media-text-right">
-                                            <h2><?php echo admin_dashboard_count("users_orders WHERE status = 'rejected'"); ?></h2>
+                                            <h2><?php echo admin_dashboard_count("SELECT * FROM users_orders WHERE status = 'rejected'"); ?></h2>
                                             <p class="m-b-0">Cancelled Orders</p>
                                         </div>
                                     </div>
