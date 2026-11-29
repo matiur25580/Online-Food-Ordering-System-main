@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/connection/session.php';
 require_once __DIR__ . '/connection/connect.php';
+require_once __DIR__ . '/connection/rate_limit.php';
 $registrationMessage = '';
 $registrationCsrfToken = app_csrf_token();
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
@@ -38,6 +39,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     } elseif (!preg_match('/^[0-9+() .-]{7,20}$/', $phone)) {
         $registrationMessage = 'Please enter a valid phone number.';
     } else {
+        app_require_auth_rate_limit($db, 'customer-registration', $username . "\0" . $email, 5, 900);
         $check = mysqli_prepare($db, 'SELECT username, email FROM users WHERE username = ? OR email = ? LIMIT 1');
         if ($check) {
             mysqli_stmt_bind_param($check, 'ss', $username, $email);
