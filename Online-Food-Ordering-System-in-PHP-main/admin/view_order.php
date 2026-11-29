@@ -12,7 +12,7 @@ if (!$orderId) {
     exit('Invalid order identifier.');
 }
 
-$sql = 'SELECT o.o_id, o.title, o.quantity, o.price, o.address, o.date, o.status,
+$sql = 'SELECT o.o_id, o.title, o.quantity, o.price, u.address AS address, o.date, o.status,
                u.username
         FROM users_orders AS o
         INNER JOIN users AS u ON u.u_id = o.u_id
@@ -105,7 +105,7 @@ $statusLabel = $statusLabels[$status] ?? 'Unknown';
                         <tr><th>Item</th><td><?= order_escape($order['title']) ?></td></tr>
                         <tr><th>Quantity</th><td><?= (int) $order['quantity'] ?></td></tr>
                         <tr><th>Price</th><td>$<?= order_escape($order['price']) ?></td></tr>
-                        <tr><th>Address</th><td><?= order_escape($order['address']) ?></td></tr>
+                        <tr><th>Customer Address</th><td><?= order_escape($order['address']) ?></td></tr>
                         <tr><th>Date</th><td><?= order_escape($order['date']) ?></td></tr>
                         <tr><th>Status</th><td><?= order_escape($statusLabel) ?></td></tr>
                     </tbody>
