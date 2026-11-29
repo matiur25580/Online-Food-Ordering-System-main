@@ -32,10 +32,7 @@ function admin_dashboard_earnings(): string
 
 */ -->
 <html lang="en">
-<?php
-require_once __DIR__ . '/../connection/connect.php';
-error_reporting(0);
-?>
+
 <!-- /*!
 * Author Name: Matiur Rahaman.
 * GitHub link: https://github.com/matiur25580
