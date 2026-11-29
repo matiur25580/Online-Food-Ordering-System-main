@@ -1,6 +1,5 @@
 <?php
 require_once __DIR__ . "/connection/session.php";
-require_once __DIR__ . "/connection/session.php";
 include("connection/connect.php");
 require_once __DIR__ . "/connection/output.php";
 error_reporting(0);
