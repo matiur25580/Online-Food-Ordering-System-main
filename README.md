@@ -66,7 +66,7 @@ The hardened customer and admin authentication flows share `Online-Food-Ordering
 3. Confirm a GET request to either logout endpoint does not destroy the session.
 4. Confirm logout POST without a valid token is rejected and valid logout expires the cookie.
 5. Confirm a customer cannot access another customer's order history or cancel another customer's order.
-6. Confirm checkout inserts all order rows or none when an item becomes unavailable or an insert fails.
+6. CI integration tests verify checkout inserts all order rows or none when a later item is unavailable or a later order insert fails.
 7. Confirm legacy MD5 customer/admin accounts are upgraded only after a successful password check and fail closed if the upgrade query fails.
 8. Confirm the initial-admin CLI script refuses web execution, rejects weak input, succeeds only when the admin table is empty, and refuses a second bootstrap attempt.
 
