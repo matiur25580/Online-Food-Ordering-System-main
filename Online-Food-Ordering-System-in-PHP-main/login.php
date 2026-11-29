@@ -64,7 +64,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             header('Location: index.php');
             exit;
         }
-        $loginMessage = 'Invalid username or password.';
+        if ($loginMessage === '') {
+            $loginMessage = 'Invalid username or password.';
+        }
     }
 }
 ?>
