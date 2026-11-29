@@ -202,6 +202,33 @@ assert_true(mysqli_stmt_execute($orderInsert), 'Unable to create valid order fix
 $orderId = mysqli_insert_id($db);
 mysqli_stmt_close($orderInsert);
 
+require_once $root . '/Online-Food-Ordering-System-in-PHP-main/connection/order_lifecycle.php';
+
+// Customer cancellation must update the order and append its history atomically.
+$pendingOrderInsert = mysqli_prepare($db, 'INSERT INTO users_orders (u_id, title, quantity, price) VALUES (?, ?, ?, ?)');
+$pendingTitle = 'CI Pending Cancellation';
+$pendingQuantity = 2;
+$pendingPrice = 8.50;
+mysqli_stmt_bind_param($pendingOrderInsert, 'isid', $userId, $pendingTitle, $pendingQuantity, $pendingPrice);
+assert_true(mysqli_stmt_execute($pendingOrderInsert), 'Unable to create pending cancellation fixture.');
+$pendingOrderId = mysqli_insert_id($db);
+mysqli_stmt_close($pendingOrderInsert);
+assert_true(customer_cancel_order($db, $userId, $pendingOrderId) === 'cancelled', "A customer pending order should be cancellable.");
+$cancelledLookup = mysqli_prepare($db, 'SELECT status FROM users_orders WHERE o_id = ? AND u_id = ?');
+mysqli_stmt_bind_param($cancelledLookup, 'ii', $pendingOrderId, $userId);
+assert_true(mysqli_stmt_execute($cancelledLookup), 'Unable to verify customer cancellation status.');
+mysqli_stmt_bind_result($cancelledLookup, $cancelledStatus);
+assert_true(mysqli_stmt_fetch($cancelledLookup) && $cancelledStatus === 'rejected', 'Customer cancellation did not update the order status.');
+mysqli_stmt_close($cancelledLookup);
+$cancelHistory = mysqli_prepare($db, "SELECT COUNT(*) FROM remark WHERE frm_id = ? AND status = 'rejected' AND remark = 'Cancelled by customer.'");
+mysqli_stmt_bind_param($cancelHistory, 'i', $pendingOrderId);
+assert_true(mysqli_stmt_execute($cancelHistory), 'Unable to verify cancellation history.');
+mysqli_stmt_bind_result($cancelHistory, $cancelHistoryCount);
+assert_true(mysqli_stmt_fetch($cancelHistory) && $cancelHistoryCount === 1, 'Customer cancellation must append exactly one history entry.');
+mysqli_stmt_close($cancelHistory);
+assert_true(customer_cancel_order($db, $userId, $pendingOrderId) === 'not_cancellable', 'A cancelled order must not be cancellable a second time.');
+assert_true(customer_cancel_order($db, $userId + 100000, $pendingOrderId) === 'not_cancellable', 'A different customer must not cancel another customer order.');
+
 $remarkInsert = mysqli_prepare($db, 'INSERT INTO remark (frm_id, status, remark) VALUES (?, ?, ?)');
 $status = 'in process';
 $remarkText = 'CI order update';
