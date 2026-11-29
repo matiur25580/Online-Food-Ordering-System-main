@@ -42,7 +42,7 @@ The shared connection is in `Online-Food-Ordering-System-in-PHP-main/connection/
 - Use a dedicated least-privilege MySQL account with a strong password outside local development. Do not deploy with the XAMPP root/blank-password defaults or commit credentials.
 - Database connection diagnostics are written to the server error log; browser responses receive a generic message.
 - Customer order history uses a parameterized query, and order cancellation requires an authenticated POST with a session CSRF token and an order-ownership check.
-- The schema enforces unique customer usernames/emails and relational integrity between categories, restaurants, dishes, customers, orders and order remarks. Historical order records are restricted from accidental deletion.
+- The schema uses `utf8mb4` for full Unicode text, enforces unique admin/customer login identifiers, and protects relationships between categories, restaurants, dishes, customers, orders and order remarks. Historical order records are restricted from accidental deletion.
 
 This is a legacy academic PHP/MySQL team project, not a verified production deployment. The documented personal contribution is the frontend home and menu UI.
 
