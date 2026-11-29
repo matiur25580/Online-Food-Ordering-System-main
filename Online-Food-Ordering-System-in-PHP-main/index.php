@@ -1,16 +1,12 @@
-<!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
 <!DOCTYPE html>
 <html lang="en">
 <?php
-include("connection/connect.php");  
+include("connection/connect.php");
+require_once __DIR__ . "/connection/output.php";  
 error_reporting(0);  
 session_start(); 
 
 ?>
-<!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
 <head>
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
@@ -25,14 +21,7 @@ session_start();
     <link href="css/animate.css" rel="stylesheet">
     <link href="css/style.css" rel="stylesheet">
 </head>
-<!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-
 <body class="home">
-    <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
     <header id="header" class="header-scroll top-header headrom">
         <nav class="navbar navbar-dark">
             <div class="container">
@@ -42,10 +31,6 @@ session_start();
                     <ul class="nav navbar-nav">
                         <li class="nav-item"> <a class="nav-link active" href="index.php">Home <span class="sr-only">(current)</span></a> </li>
                         <li class="nav-item"> <a class="nav-link active" href="restaurants.php">Restaurants <span class="sr-only"></span></a> </li>
-                        <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-
                         <?php
 						if(empty($_SESSION["user_id"])) // if user is not login
 							{
@@ -69,9 +54,6 @@ session_start();
         </nav>
 
     </header>
-    <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
     <section class="hero bg-image" data-image-src="images/img/pimg.jpg">
         <div class="hero-inner">
             <div class="container text-center hero-text font-white">
@@ -92,9 +74,6 @@ session_start();
                         </svg>
                         <h4><span style="color:white;">1. </span>Choose Restaurant</h4>
                     </div>
-                    <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
                     <div class="step-item step2">
                         <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewbox="0 0 380.721 380.721">
                             <g fill="#FFF">
@@ -118,12 +97,6 @@ session_start();
 
     </section>
 
-    <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-
-
-
     <section class="popular">
         <div class="container">
             <div class="title text-xs-center m-b-30">
@@ -131,33 +104,39 @@ session_start();
                 <p class="lead">Easiest way to order your favourite food among these top 6 dishes</p>
             </div>
             <div class="row">
-                <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-                <?php 					
-						$query_res= mysqli_query($db,"select * from dishes LIMIT 6"); 
-                                while($r=mysqli_fetch_array($query_res))
-                                {
-                                        
-                                    echo '  <div class="col-xs-12 col-sm-6 col-md-4 food-item">
-                                            <div class="food-item-wrap">
-                                                <div class="figure-wrap bg-image" data-image-src="admin/Res_img/dishes/'.$r['img'].'"></div>
-                                                <div class="content">
-                                                    <h5><a href="dishes.php?res_id='.$r['rs_id'].'">'.$r['title'].'</a></h5>
-                                                    <div class="product-name">'.$r['slogan'].'</div>
-                                                    <div class="price-btn-block"> <span class="price">$'.$r['price'].'</span> <a href="dishes.php?res_id='.$r['rs_id'].'" class="btn theme-btn-dash pull-right">Order Now</a> </div>
-                                                </div>
-                                                
-                                            </div>
-                                    </div>';                                      
-                                }	
-						?>
+                <?php
+$popularDishes = mysqli_query($db, "SELECT img, rs_id, title, slogan, price FROM dishes ORDER BY d_id DESC LIMIT 6");
+if (!$popularDishes) {
+    error_log('Unable to load popular dishes: ' . mysqli_error($db));
+    echo '<p class="text-center">Popular dishes are temporarily unavailable.</p>';
+} else {
+    while ($dish = mysqli_fetch_assoc($popularDishes)) {
+        $dishId = (int) $dish['rs_id'];
+        $dishImage = app_html_escape(app_local_image_url('admin/Res_img/dishes', $dish['img']));
+        $dishTitle = app_html_escape($dish['title']);
+        $dishSlogan = app_html_escape($dish['slogan']);
+        $dishPrice = app_html_escape($dish['price']);
+        ?>
+        <div class="col-xs-12 col-sm-6 col-md-4 food-item">
+            <div class="food-item-wrap">
+                <div class="figure-wrap bg-image" data-image-src="<?php echo $dishImage; ?>"></div>
+                <div class="content">
+                    <h5><a href="dishes.php?res_id=<?php echo $dishId; ?>"><?php echo $dishTitle; ?></a></h5>
+                    <div class="product-name"><?php echo $dishSlogan; ?></div>
+                    <div class="price-btn-block"><span class="price">$<?php echo $dishPrice; ?></span>
+                        <a href="dishes.php?res_id=<?php echo $dishId; ?>" class="btn theme-btn-dash pull-right">Order Now</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <?php
+    }
+    mysqli_free_result($popularDishes);
+}
+?>
             </div>
         </div>
     </section>
-    <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
     <section class="how-it-works">
         <div class="container">
             <div class="text-xs-center">
@@ -179,9 +158,6 @@ session_start();
                             </div>
                         </div>
                     </div>
-                    <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
                     <div class="col-xs-12 col-sm-12 col-md-4 how-it-works-steps white-txt col2">
                         <div class="step step-2">
                             <div class="icon" data-step="2">
@@ -215,9 +191,6 @@ session_start();
             </div>
         </div>
     </section>
-    <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
     <section class="featured-restaurants">
         <div class="container">
             <div class="row">
@@ -231,13 +204,22 @@ session_start();
                         <nav class="primary pull-left">
                             <ul>
                                 <li><a href="#" class="selected" data-filter="*">all</a> </li>
-                                <?php 
-									$res= mysqli_query($db,"select * from res_category");
-									      while($row=mysqli_fetch_array($res))
-										  {
-											echo '<li><a href="#" data-filter=".'.$row['c_name'].'"> '.$row['c_name'].'</a> </li>';
-										  }
-									?>
+                                <?php
+$categories = mysqli_query($db, "SELECT c_name FROM res_category ORDER BY c_name");
+if (!$categories) {
+    error_log('Unable to load restaurant categories: ' . mysqli_error($db));
+} else {
+    while ($category = mysqli_fetch_assoc($categories)) {
+        $categoryName = (string) $category['c_name'];
+        $categorySlug = strtolower(trim(preg_replace('/[^a-zA-Z0-9_-]+/', '-', $categoryName), '-'));
+        if ($categorySlug === '') { continue; }
+        ?>
+        <li><a href="#" data-filter=".category-<?php echo app_html_escape($categorySlug); ?>"><?php echo app_html_escape($categoryName); ?></a></li>
+        <?php
+    }
+    mysqli_free_result($categories);
+}
+?>
 
                             </ul>
                         </nav>
@@ -245,57 +227,49 @@ session_start();
 
                 </div>
             </div>
-            <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
             <div class="row">
                 <div class="restaurant-listing">
 
 
-                    <?php  
-						$ress= mysqli_query($db,"select * from restaurant");  
-									      while($rows=mysqli_fetch_array($ress))
-										  {
-													
-													$query= mysqli_query($db,"select * from res_category where c_id='".$rows['c_id']."' ");
-													 $rowss=mysqli_fetch_array($query);
-						
-													 echo ' <div class="col-xs-12 col-sm-12 col-md-6 single-restaurant all '.$rowss['c_name'].'">
-														<div class="restaurant-wrap">
-															<div class="row">
-																<div class="col-xs-12 col-sm-3 col-md-12 col-lg-3 text-xs-center">
-																	<a class="restaurant-logo" href="dishes.php?res_id='.$rows['rs_id'].'" > <img src="admin/Res_img/'.$rows['image'].'" alt="Restaurant logo"> </a>
-																</div>
-													
-																<div class="col-xs-12 col-sm-9 col-md-12 col-lg-9">
-																	<h5><a href="dishes.php?res_id='.$rows['rs_id'].'" >'.$rows['title'].'</a></h5> <span>'.$rows['address'].'</span>
-																</div>
-													
-															</div>
-												
-														</div>
-												
-													</div>';
-										  }
-						
-						
-						?>
-
-
-                    <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-
+                    <?php
+$restaurantQuery = mysqli_query($db, "SELECT r.rs_id, r.title, r.address, r.image, c.c_name FROM restaurant AS r LEFT JOIN res_category AS c ON c.c_id = r.c_id ORDER BY r.rs_id DESC");
+if (!$restaurantQuery) {
+    error_log('Unable to load featured restaurants: ' . mysqli_error($db));
+    echo '<p class="text-center">Featured restaurants are temporarily unavailable.</p>';
+} else {
+    while ($restaurant = mysqli_fetch_assoc($restaurantQuery)) {
+        $restaurantId = (int) $restaurant['rs_id'];
+        $restaurantTitle = app_html_escape($restaurant['title']);
+        $restaurantAddress = app_html_escape($restaurant['address']);
+        $restaurantImage = app_html_escape(app_local_image_url('admin/Res_img', $restaurant['image']));
+        $categoryName = (string) ($restaurant['c_name'] ?? '');
+        $categorySlug = strtolower(trim(preg_replace('/[^a-zA-Z0-9_-]+/', '-', $categoryName), '-'));
+        $categoryClass = $categorySlug !== '' ? ' category-' . $categorySlug : '';
+        ?>
+        <div class="col-xs-12 col-sm-12 col-md-6 single-restaurant all<?php echo app_html_escape($categoryClass); ?>">
+            <div class="restaurant-wrap"><div class="row">
+                <div class="col-xs-12 col-sm-3 col-md-12 col-lg-3 text-xs-center">
+                    <a class="restaurant-logo" href="dishes.php?res_id=<?php echo $restaurantId; ?>"><img src="<?php echo $restaurantImage; ?>" alt="Restaurant logo"></a>
                 </div>
+                <div class="col-xs-12 col-sm-9 col-md-12 col-lg-9">
+                    <h5><a href="dishes.php?res_id=<?php echo $restaurantId; ?>"><?php echo $restaurantTitle; ?></a></h5>
+                    <span><?php echo $restaurantAddress; ?></span>
+                </div>
+            </div></div>
+        </div>
+        <?php
+    }
+    mysqli_free_result($restaurantQuery);
+}
+?>
+
+
+                    </div>
             </div>
 
 
         </div>
     </section>
-    <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-
     <?php include "include/footer.php" ?>
 
 
@@ -308,7 +282,4 @@ session_start();
     <script src="js/headroom.js"></script>
     <script src="js/foodpicky.min.js"></script>
 </body>
-<!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
 </html>
