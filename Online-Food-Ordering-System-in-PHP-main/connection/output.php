@@ -15,12 +15,14 @@ function app_html_escape($value): string
 function app_local_image_url(string $directory, $filename, string $fallback = 'images/logo.png'): string
 {
     $filename = (string) $filename;
+    $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
     if (
         $filename === '' ||
         $filename === '.' ||
         $filename === '..' ||
         basename($filename) !== $filename ||
-        !preg_match('/\A[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}\z/', $filename)
+        !preg_match('/\A[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}\z/', $filename) ||
+        !in_array($extension, ['jpg', 'jpeg', 'png', 'gif'], true)
     ) {
         return $fallback;
     }
