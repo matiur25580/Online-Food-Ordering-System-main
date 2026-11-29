@@ -42,7 +42,7 @@ The shared connection is in `Online-Food-Ordering-System-in-PHP-main/connection/
 - Use a dedicated least-privilege MySQL account with a strong password outside local development. Do not deploy with the XAMPP root/blank-password defaults or commit credentials.
 - Database connection diagnostics are written to the server error log; browser responses receive a generic message.
 - Customer order history uses a parameterized query, and order cancellation requires an authenticated POST with a session CSRF token and an order-ownership check.
-- The schema uses `utf8mb4` for full Unicode text, enforces unique admin/customer login identifiers, and protects relationships between categories, restaurants, dishes, customers, orders and order remarks. Historical order records are restricted from accidental deletion.
+- The schema uses `utf8mb4` for full Unicode text, enforces unique admin/customer login identifiers, and protects relationships between categories, restaurants, dishes, customers, orders and order remarks. New order records retain their restaurant ID, so multi-restaurant cart items remain traceable in checkout, admin order management and customer history.
 
 This is a legacy academic PHP/MySQL team project, not a verified production deployment. The documented personal contribution is the frontend home and menu UI.
 
@@ -118,7 +118,7 @@ php scripts/create_initial_admin.php
 
 The script is CLI-only and refuses to create an account if an admin already exists. It stores a `password_hash()` value and never prints the password. Keep the environment values out of source control and unset them after setup. The admin username has a unique database index.
 
-For an **existing database** imported before these changes, back up the database and review the preflight queries at the top of each migration. Resolve duplicate admin usernames before applying `001_admin_username_unique.sql`; resolve duplicate customer usernames/emails and orphaned relationship rows before applying `002_relational_integrity.sql`. Apply each migration once. The second migration adds foreign keys with `ON DELETE RESTRICT`, so categories/restaurants with dependent records cannot be accidentally deleted. Existing admin accounts remain intact; successful legacy MD5 logins are upgraded by the login flow.
+For an **existing database** imported before these changes, back up the database and review the preflight queries at the top of each migration. Resolve duplicate admin usernames before applying `001_admin_username_unique.sql`; resolve duplicate customer usernames/emails and orphaned relationship rows before applying `002_relational_integrity.sql`. Apply each migration once. The second migration adds Unicode support, unique admin/customer identities, and the category/restaurant/menu/customer/order relationships. Apply `003_order_restaurant_attribution.sql` after it to persist the restaurant on each new order. The migration backfills only legacy orders whose title maps to exactly one restaurant; ambiguous or unmatched historical orders remain explicitly unassigned. Existing admin accounts remain intact; successful legacy MD5 logins are upgraded by the login flow.
 
 ## Product Gallery
 
