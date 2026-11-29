@@ -15,7 +15,7 @@ if ((!is_int($adminSessionId) && !(is_string($adminSessionId) && ctype_digit($ad
 require_once __DIR__ . '/../connection/connect.php';
 
 $adminSessionId = (int) $adminSessionId;
-$adminLookup = mysqli_prepare($db, 'SELECT adm_id FROM admin WHERE adm_id = ? LIMIT 1');
+$adminLookup = mysqli_prepare($db, 'SELECT adm_id, password FROM admin WHERE adm_id = ? LIMIT 1');
 if (!$adminLookup) {
     error_log('Admin session validation prepare failed: ' . mysqli_error($db));
     http_response_code(500);
@@ -32,8 +32,13 @@ $adminResult = mysqli_stmt_get_result($adminLookup);
 $adminRecord = $adminResult ? mysqli_fetch_assoc($adminResult) : null;
 mysqli_stmt_close($adminLookup);
 
-if (!$adminRecord) {
-    unset($_SESSION['adm_id'], $_SESSION['admin_csrf_token']);
+$storedFingerprint = $_SESSION['admin_password_fingerprint'] ?? null;
+$currentFingerprint = $adminRecord && is_string($adminRecord['password'] ?? null)
+    ? hash('sha256', $adminRecord['password'])
+    : '';
+if (!$adminRecord || !is_string($storedFingerprint) || strlen($storedFingerprint) !== 64 ||
+    !hash_equals($currentFingerprint, $storedFingerprint)) {
+    unset($_SESSION['adm_id'], $_SESSION['admin_csrf_token'], $_SESSION['admin_password_fingerprint']);
     session_regenerate_id(true);
     header('Location: index.php?session=expired', true, 303);
     exit;
