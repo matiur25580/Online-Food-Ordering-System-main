@@ -14,6 +14,11 @@ if (empty($_SESSION['admin_csrf_token']) || !is_string($_SESSION['admin_csrf_tok
     $_SESSION['admin_csrf_token'] = bin2hex(random_bytes(32));
 }
 
+function admin_html_escape($value): string
+{
+    return htmlspecialchars((string) ($value ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
 function admin_require_csrf_post(): void
 {
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
