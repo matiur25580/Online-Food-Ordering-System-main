@@ -2,6 +2,9 @@
 -- BACK UP THE DATABASE FIRST. Review and resolve every row returned by these
 -- preflight queries before running the ALTER TABLE statements below.
 --
+-- Duplicate admin email addresses:
+-- SELECT email, COUNT(*) AS duplicates FROM admin GROUP BY email HAVING COUNT(*) > 1;
+--
 -- Duplicate customer usernames (comparison follows the column collation):
 -- SELECT username, COUNT(*) AS duplicates FROM users GROUP BY username HAVING COUNT(*) > 1;
 --
@@ -22,6 +25,30 @@
 --
 -- Apply this migration only after all preflight queries return zero rows.
 -- This migration is intentionally a one-time DDL migration, not re-runnable.
+
+ALTER TABLE admin
+    CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+ALTER TABLE res_category
+    CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+ALTER TABLE restaurant
+    CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+ALTER TABLE dishes
+    CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+ALTER TABLE users
+    CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+ALTER TABLE users_orders
+    CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+ALTER TABLE remark
+    CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+ALTER TABLE admin
+    ADD UNIQUE KEY uq_admin_email (email);
 
 ALTER TABLE users
     ADD UNIQUE KEY uq_users_username (username),
