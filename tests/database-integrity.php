@@ -106,6 +106,15 @@ $adminDuplicateErrno = mysqli_stmt_errno($adminDuplicate);
 mysqli_stmt_close($adminDuplicate);
 assert_true(!$adminDuplicateOk && $adminDuplicateErrno === 1062, 'Admin username unique constraint was not enforced.');
 
+$adminEmailDuplicate = mysqli_prepare($db, 'INSERT INTO admin (username, password, email, code) VALUES (?, ?, ?, ?)');
+$otherAdminName = 'ci_admin_2';
+$adminEmailDuplicateValue = 'ci_admin@example.test';
+mysqli_stmt_bind_param($adminEmailDuplicate, 'ssss', $otherAdminName, $duplicateAdminHash, $adminEmailDuplicateValue, $emptyCode);
+$adminEmailDuplicateOk = mysqli_stmt_execute($adminEmailDuplicate);
+$adminEmailDuplicateErrno = mysqli_stmt_errno($adminEmailDuplicate);
+mysqli_stmt_close($adminEmailDuplicate);
+assert_true(!$adminEmailDuplicateOk && $adminEmailDuplicateErrno === 1062, 'Admin email unique constraint was not enforced.');
+
 $userInsert = mysqli_prepare($db, 'INSERT INTO users (username, f_name, l_name, email, phone, password, address) VALUES (?, ?, ?, ?, ?, ?, ?)');
 $userName = 'ci_customer';
 $firstName = 'CI';
@@ -261,8 +270,9 @@ $legacyDb = mysqli_connect($dbHost, $dbUser, $dbPassword, 'food_order_legacy_ci'
 assert_true($legacyDb instanceof mysqli, 'Unable to connect to the legacy migration test database.');
 assert_true(mysqli_set_charset($legacyDb, 'utf8mb4'), 'Unable to set legacy test database charset.');
 
+$legacySql = str_replace('ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;', 'ENGINE=InnoDB DEFAULT CHARSET=latin1;', $legacySql);
 $legacySql = str_replace(
-    "  ADD PRIMARY KEY (`adm_id`),\n  ADD UNIQUE KEY `uq_admin_username` (`username`);",
+    "  ADD PRIMARY KEY (`adm_id`),\n  ADD UNIQUE KEY `uq_admin_username` (`username`),\n  ADD UNIQUE KEY `uq_admin_email` (`email`);",
     "  ADD PRIMARY KEY (`adm_id`);",
     $sql
 );
@@ -357,7 +367,11 @@ $uniqueIndexCountResult = mysqli_query(
     "SELECT COUNT(DISTINCT INDEX_NAME) AS total FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND NON_UNIQUE = 0 AND INDEX_NAME IN ('uq_admin_username', 'uq_users_username', 'uq_users_email')"
 );
 $uniqueIndexCountRow = $uniqueIndexCountResult ? mysqli_fetch_assoc($uniqueIndexCountResult) : null;
-assert_true((int) ($uniqueIndexCountRow['total'] ?? 0) === 3, 'Existing-database migrations did not create all three unique username/email indexes.');
+assert_true((int) ($uniqueIndexCountRow['total'] ?? 0) === 4, 'Existing-database migrations did not create all four unique admin/customer username/email indexes.');
+
+$utf8TableCountResult = mysqli_query($legacyDb, "SELECT COUNT(*) AS total FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('admin', 'res_category', 'restaurant', 'dishes', 'users', 'users_orders', 'remark') AND TABLE_COLLATION = 'utf8mb4_unicode_ci'");
+$utf8TableCountRow = $utf8TableCountResult ? mysqli_fetch_assoc($utf8TableCountResult) : null;
+assert_true((int) ($utf8TableCountRow['total'] ?? 0) === 7, 'Existing-database migration did not convert all seven application tables to utf8mb4.');
 
 mysqli_close($legacyDb);
 mysqli_close($db);
