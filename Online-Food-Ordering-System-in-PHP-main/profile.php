@@ -92,6 +92,10 @@ function customer_profile_escape($value): string
     return htmlspecialchars((string) ($value ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+$formFirstName = isset($firstName) && is_string($firstName) ? $firstName : (string) $profile['f_name'];
+$formLastName = isset($lastName) && is_string($lastName) ? $lastName : (string) $profile['l_name'];
+$formPhone = isset($phone) && is_string($phone) ? $phone : (string) $profile['phone'];
+$formAddress = isset($address) && is_string($address) ? $address : (string) $profile['address'];
 $updated = (($_GET['updated'] ?? '') === '1');
 ?>
 <!doctype html>
@@ -142,19 +146,19 @@ $updated = (($_GET['updated'] ?? '') === '1');
         </div>
         <div class="form-group">
             <label for="firstname">First name</label>
-            <input class="form-control" id="firstname" name="firstname" maxlength="100" required value="<?= customer_profile_escape($_SERVER['REQUEST_METHOD'] === 'POST' && isset($firstName) ? $firstName : $profile['f_name']) ?>">
+            <input class="form-control" id="firstname" name="firstname" maxlength="100" required value="<?= customer_profile_escape($formFirstName) ?>">
         </div>
         <div class="form-group">
             <label for="lastname">Last name</label>
-            <input class="form-control" id="lastname" name="lastname" maxlength="100" required value="<?= customer_profile_escape($_SERVER['REQUEST_METHOD'] === 'POST' && isset($lastName) ? $lastName : $profile['l_name']) ?>">
+            <input class="form-control" id="lastname" name="lastname" maxlength="100" required value="<?= customer_profile_escape($formLastName) ?>">
         </div>
         <div class="form-group">
             <label for="phone">Phone</label>
-            <input class="form-control" id="phone" name="phone" type="tel" maxlength="20" required value="<?= customer_profile_escape($_SERVER['REQUEST_METHOD'] === 'POST' && isset($phone) ? $phone : $profile['phone']) ?>">
+            <input class="form-control" id="phone" name="phone" type="tel" maxlength="20" required value="<?= customer_profile_escape($formPhone) ?>">
         </div>
         <div class="form-group">
             <label for="address">Delivery address</label>
-            <textarea class="form-control" id="address" name="address" rows="4" maxlength="2000"><?= customer_profile_escape($_SERVER['REQUEST_METHOD'] === 'POST' && isset($address) ? $address : $profile['address']) ?></textarea>
+            <textarea class="form-control" id="address" name="address" rows="4" maxlength="2000"><?= customer_profile_escape($formAddress) ?></textarea>
         </div>
         <button type="submit" class="btn btn-primary">Save profile</button>
     </form>
