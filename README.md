@@ -45,6 +45,28 @@ The shared connection is in `Online-Food-Ordering-System-in-PHP-main/connection/
 
 This is a legacy academic PHP/MySQL team project, not a verified production deployment. The documented personal contribution is the frontend home and menu UI.
 
+### Authentication and session lifecycle
+
+The hardened customer and admin authentication flows share `Online-Food-Ordering-System-in-PHP-main/connection/session.php`.
+
+- Sessions use strict mode, cookie-only transport, and disable session IDs in URLs.
+- Session cookies are HttpOnly and SameSite=Lax; the Secure flag is enabled when the application is served over HTTPS.
+- Customer login and admin login rotate the session ID after successful authentication.
+- Customer forms and admin state-changing actions use session-bound CSRF tokens and POST validation.
+- Customer and admin logout pages first display a confirmation screen. The actual logout occurs only after a CSRF-protected POST, then clears session data, expires the browser cookie, and destroys the server-side session.
+- Legacy MD5 password hashes are upgraded to `password_hash()` after a valid login. Authentication fails closed if the upgrade cannot be persisted.
+
+**Deployment note:** Serve the application over HTTPS in deployed environments. Configure PHP session storage and cookie settings appropriately for the hosting environment. The current implementation does not establish a tested production session-store or multi-server configuration.
+
+**Manual verification checklist (not yet executed against a live deployment):**
+1. Confirm login and registration forms reject missing/invalid CSRF tokens.
+2. Confirm customer and admin session IDs change after successful login.
+3. Confirm a GET request to either logout endpoint does not destroy the session.
+4. Confirm logout POST without a valid token is rejected and valid logout expires the cookie.
+5. Confirm a customer cannot access another customer's order history or cancel another customer's order.
+6. Confirm checkout inserts all order rows or none when an item becomes unavailable or an insert fails.
+7. Confirm legacy MD5 customer/admin accounts are upgraded only after a successful password check and fail closed if the upgrade query fails.
+
 ### Available Features:
 - Online Food Preview
 - User Account Create
