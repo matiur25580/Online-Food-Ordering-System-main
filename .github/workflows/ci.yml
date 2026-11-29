@@ -37,7 +37,7 @@ jobs:
             | xargs -0 -r -n1 php -l
 
   database-integration:
-    name: MySQL schema and admin bootstrap
+    name: MySQL schema, admin bootstrap and order lifecycle
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -68,5 +68,5 @@ jobs:
           php-version: '8.2'
           extensions: mysqli
 
-      - name: Verify SQL schema, constraints and initial admin bootstrap
+      - name: Verify schema, constraints, admin bootstrap and customer cancellation
         run: php tests/database-integrity.php
