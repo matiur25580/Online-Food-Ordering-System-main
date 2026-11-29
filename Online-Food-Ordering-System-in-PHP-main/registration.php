@@ -5,14 +5,23 @@ $registrationMessage = '';
 $registrationCsrfToken = app_csrf_token();
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     app_require_csrf_post();
-    $username = trim((string) ($_POST['username'] ?? ''));
-    $firstName = trim((string) ($_POST['firstname'] ?? ''));
-    $lastName = trim((string) ($_POST['lastname'] ?? ''));
-    $email = strtolower(trim((string) ($_POST['email'] ?? '')));
-    $phone = trim((string) ($_POST['phone'] ?? ''));
-    $password = (string) ($_POST['password'] ?? '');
-    $confirmPassword = (string) ($_POST['cpassword'] ?? '');
-    $address = trim((string) ($_POST['address'] ?? ''));
+    $usernameInput = $_POST['username'] ?? '';
+    $firstNameInput = $_POST['firstname'] ?? '';
+    $lastNameInput = $_POST['lastname'] ?? '';
+    $emailInput = $_POST['email'] ?? '';
+    $phoneInput = $_POST['phone'] ?? '';
+    $passwordInput = $_POST['password'] ?? '';
+    $confirmPasswordInput = $_POST['cpassword'] ?? '';
+    $addressInput = $_POST['address'] ?? '';
+
+    $username = is_string($usernameInput) ? trim($usernameInput) : '';
+    $firstName = is_string($firstNameInput) ? trim($firstNameInput) : '';
+    $lastName = is_string($lastNameInput) ? trim($lastNameInput) : '';
+    $email = is_string($emailInput) ? strtolower(trim($emailInput)) : '';
+    $phone = is_string($phoneInput) ? trim($phoneInput) : '';
+    $password = is_string($passwordInput) ? $passwordInput : '';
+    $confirmPassword = is_string($confirmPasswordInput) ? $confirmPasswordInput : '';
+    $address = is_string($addressInput) ? trim($addressInput) : '';
 
     if ($username === '' || $firstName === '' || $lastName === '' || $email === '' || $phone === '' || $password === '' || $confirmPassword === '') {
         $registrationMessage = 'All required fields must be completed.';
@@ -32,11 +41,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $check = mysqli_prepare($db, 'SELECT username, email FROM users WHERE username = ? OR email = ? LIMIT 1');
         if ($check) {
             mysqli_stmt_bind_param($check, 'ss', $username, $email);
-            mysqli_stmt_execute($check);
-            $result = mysqli_stmt_get_result($check);
-            $existing = $result ? mysqli_fetch_assoc($result) : null;
-            mysqli_stmt_close($check);
-            if ($existing && strcasecmp((string) $existing['username'], $username) === 0) {
+            if (!mysqli_stmt_execute($check)) {
+                error_log('Customer registration lookup failed: ' . mysqli_stmt_error($check));
+                mysqli_stmt_close($check);
+                $registrationMessage = 'Registration could not be completed. Please try again.';
+            } else {
+                $result = mysqli_stmt_get_result($check);
+                $existing = $result ? mysqli_fetch_assoc($result) : null;
+                mysqli_stmt_close($check);
+            }
+            if ($registrationMessage !== '') {
+                // Fail closed when the duplicate-account lookup cannot be completed.
+            } elseif ($existing && strcasecmp((string) $existing['username'], $username) === 0) {
                 $registrationMessage = 'That username is already in use.';
             } elseif ($existing && strcasecmp((string) $existing['email'], $email) === 0) {
                 $registrationMessage = 'That email address is already in use.';
