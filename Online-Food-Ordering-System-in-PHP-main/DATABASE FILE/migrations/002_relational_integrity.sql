@@ -1,6 +1,7 @@
 -- MySQL 8.0+ migration for existing installations.
--- BACK UP THE DATABASE FIRST. Review and resolve every row returned by these
--- preflight queries before running the ALTER TABLE statements below.
+-- BACK UP THE DATABASE FIRST. Resolve duplicate/orphan rows returned by the
+-- preflight checks before running the ALTER TABLE statements below. The ambiguous
+-- title report is informational; those legacy orders are intentionally left unassigned.
 --
 -- Duplicate admin email addresses:
 -- SELECT email, COUNT(*) AS duplicates FROM admin GROUP BY email HAVING COUNT(*) > 1;
@@ -27,7 +28,7 @@
 -- FROM users_orders o JOIN dishes d ON d.title = o.title
 -- GROUP BY o.o_id, o.title HAVING COUNT(DISTINCT d.rs_id) > 1;
 --
--- Apply this migration only after all preflight queries return zero rows.
+-- Apply this migration only after duplicate and orphan checks return zero rows.
 -- This migration is intentionally a one-time DDL migration, not re-runnable.
 
 ALTER TABLE admin
