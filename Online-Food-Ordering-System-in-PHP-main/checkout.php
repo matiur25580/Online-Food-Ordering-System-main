@@ -31,8 +31,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         exit('Unable to place your order right now.');
     }
 
-    $dishQuery = mysqli_prepare($db, 'SELECT title, price FROM dishes WHERE d_id = ? LIMIT 1');
-    $orderInsert = mysqli_prepare($db, 'INSERT INTO users_orders (u_id, title, quantity, price) VALUES (?, ?, ?, ?)');
+    $dishQuery = mysqli_prepare($db, 'SELECT d.title, d.price, d.rs_id, r.title AS restaurant_title FROM dishes AS d INNER JOIN restaurant AS r ON r.rs_id = d.rs_id WHERE d.d_id = ? LIMIT 1');
+    $orderInsert = mysqli_prepare($db, 'INSERT INTO users_orders (u_id, rs_id, title, quantity, price) VALUES (?, ?, ?, ?, ?)');
     if (!$dishQuery || !$orderInsert) {
         mysqli_rollback($db);
         error_log('Unable to prepare checkout statements: ' . mysqli_error($db));
@@ -59,13 +59,21 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             error_log('Checkout dish lookup failed: ' . mysqli_stmt_error($dishQuery));
             break;
         }
-        mysqli_stmt_bind_result($dishQuery, $dishTitle, $dishPrice);
+        mysqli_stmt_bind_result($dishQuery, $dishTitle, $dishPrice, $dishRestaurantId, $restaurantTitle);
         if (!mysqli_stmt_fetch($dishQuery)) {
             mysqli_stmt_free_result($dishQuery);
             $valid = false;
             break;
         }
         mysqli_stmt_free_result($dishQuery);
+
+        $restaurantId = (int) $dishRestaurantId;
+        if ($restaurantId < 1 || (array_key_exists('rs_id', $item) &&
+            filter_var($item['rs_id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) !== $restaurantId)) {
+            $valid = false;
+            error_log('Checkout encountered an invalid restaurant reference in the cart.');
+            break;
+        }
 
         $priceString = (string) $dishPrice;
         $priceCents = checkout_price_cents($priceString);
@@ -75,7 +83,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             break;
         }
 
-        mysqli_stmt_bind_param($orderInsert, 'isis', $userId, $dishTitle, $quantity, $priceString);
+        mysqli_stmt_bind_param($orderInsert, 'iisis', $userId, $restaurantId, $dishTitle, $quantity, $priceString);
         if (!mysqli_stmt_execute($orderInsert)) {
             $valid = false;
             error_log('Checkout order insert failed: ' . mysqli_stmt_error($orderInsert));
@@ -132,7 +140,7 @@ if (!is_array($cart) || $cart === [] || count($cart) > 100) {
                 error_log('Checkout summary lookup failed: ' . mysqli_stmt_error($dishQuery));
                 break;
             }
-            mysqli_stmt_bind_result($dishQuery, $dishTitle, $dishPrice);
+            mysqli_stmt_bind_result($dishQuery, $dishTitle, $dishPrice, $dishRestaurantId, $restaurantTitle);
             if (!mysqli_stmt_fetch($dishQuery)) {
                 mysqli_stmt_free_result($dishQuery);
                 $checkoutMessage = 'A menu item in your cart is no longer available.';
@@ -149,6 +157,7 @@ if (!is_array($cart) || $cart === [] || count($cart) > 100) {
             $totalCents += $lineTotal;
             $cartRows[] = [
                 'title' => (string) $dishTitle,
+                'restaurant_title' => (string) $restaurantTitle,
                 'quantity' => $quantity,
                 'unit_cents' => $priceCents,
                 'line_cents' => $lineTotal,
