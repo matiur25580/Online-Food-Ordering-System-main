@@ -2,10 +2,7 @@
 require_once __DIR__ . '/connection/session.php';
 require_once __DIR__ . '/connection/connect.php';
 
-if (empty($_SESSION['user_id'])) {
-    header('Location: login.php');
-    exit;
-}
+$userId = app_require_active_customer($db);
 
 app_require_csrf_post();
 
@@ -25,7 +22,6 @@ if (!$stmt) {
     exit('Unable to cancel this order right now.');
 }
 
-$userId = (int) $_SESSION['user_id'];
 mysqli_stmt_bind_param($stmt, 'ii', $orderId, $userId);
 if (!mysqli_stmt_execute($stmt)) {
     error_log('Customer order cancellation failed: ' . mysqli_stmt_error($stmt));
