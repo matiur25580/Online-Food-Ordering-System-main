@@ -92,3 +92,24 @@ Author : MH RONY <br/> Website Link: https://developerrony.com <br /> GitHub Lin
 - [ ] Confirm disabled customer accounts cannot log in or continue protected account/order actions.
 
 These checks are a manual test plan; they are not represented as completed runtime tests.
+
+
+## Admin customer and order data protection
+
+- The customer list escapes database-backed values before rendering and exposes account block/unblock actions only through CSRF-protected POST requests.
+- Customer status updates accept only the supported values `0` (blocked) and `1` (active), use prepared statements, and reject stale concurrent changes.
+- The customer edit form validates scalar inputs, checks username/email conflicts, uses prepared statements, and hashes a replacement password only when one is supplied.
+- Customer and order records are retained to protect historical order and remark references. Use customer block/unblock controls and the order status lifecycle instead of hard-deleting history.
+- Admin order and customer detail views render database values as escaped text.
+
+### Admin security verification checklist
+
+- [ ] Submit customer status changes without a CSRF token and confirm they are rejected.
+- [ ] Try array-shaped IDs/status values and status values other than `0` or `1`.
+- [ ] Confirm blocked customers cannot log in or continue protected account/order actions.
+- [ ] Submit customer edit requests with invalid email, phone, overlong fields, duplicate username/email, and array-shaped values.
+- [ ] Confirm leaving the new-password field blank preserves the existing password.
+- [ ] Confirm customer/order list values containing HTML markup render as text.
+- [ ] Confirm customer and order hard-delete endpoints no longer delete historical records.
+
+These are manual test cases; they have not been run against a live PHP/MySQL browser environment.
