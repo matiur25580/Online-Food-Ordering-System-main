@@ -17,7 +17,7 @@ if (!$orderId) {
 
 $stmt = mysqli_prepare(
     $db,
-    "UPDATE users_orders SET status = 'rejected' WHERE o_id = ? AND u_id = ? AND (status IS NULL OR status = '' OR status = 'pending')"
+    "UPDATE users_orders SET status = 'rejected' WHERE o_id = ? AND u_id = ? AND (status IS NULL OR status = '' OR status = 'pending' OR status = 'NULL')"
 );
 if (!$stmt) {
     error_log('Unable to prepare customer order cancellation: ' . mysqli_error($db));
