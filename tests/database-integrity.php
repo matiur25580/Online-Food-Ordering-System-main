@@ -55,6 +55,15 @@ foreach ($adminMutationFiles as $relativePath) {
     assert_true(str_contains($source, "require_once __DIR__ . '/auth_guard.php'"), 'Admin mutation must use the centralized identity guard: ' . $relativePath);
     assert_true(str_contains($source, 'admin_require_csrf_post()'), 'Admin mutation must require POST and CSRF: ' . $relativePath);
 }
+$adminReadOnlyPages = [
+    'admin/all_menu.php', 'admin/all_orders.php', 'admin/all_restaurant.php',
+    'admin/all_users.php', 'admin/dashboard.php', 'admin/view_order.php',
+    'admin/userprofile.php',
+];
+foreach ($adminReadOnlyPages as $relativePath) {
+    $source = file_get_contents($root . '/Online-Food-Ordering-System-in-PHP-main/' . $relativePath);
+    assert_true(is_string($source) && str_contains($source, "require_once __DIR__ . '/auth_guard.php'"), 'Protected admin page must use the centralized identity guard: ' . $relativePath);
+}
 $adminGuardSource = file_get_contents($root . '/Online-Food-Ordering-System-in-PHP-main/admin/auth_guard.php');
 assert_true(is_string($adminGuardSource) && str_contains($adminGuardSource, 'getimagesize(') && str_contains($adminGuardSource, 'new finfo(FILEINFO_MIME_TYPE)') && str_contains($adminGuardSource, 'move_uploaded_file('), 'Admin uploads must validate detected image content and use a generated destination.');
 assert_true(str_contains($adminGuardSource, '1024 * 1024'), 'Admin image uploads must enforce the one-megabyte size limit.');
@@ -108,6 +117,18 @@ assert_true(
     app_rate_limit($db, 'ci-login', $rateLimitIdentifier, 3, 900, $rateLimitNow->modify('+901 seconds')),
     'A new authentication window should reset the attempt counter.'
 );
+$originalRemoteAddress = $_SERVER['REMOTE_ADDR'] ?? null;
+$_SERVER['REMOTE_ADDR'] = '198.51.100.44';
+$ipRateScope = 'ci-ip-limit';
+$ipRateIdentifier = 'ci-ip-limit-account-' . bin2hex(random_bytes(8));
+assert_true(app_auth_rate_limit($db, $ipRateScope, $ipRateIdentifier, 2, 900, $rateLimitNow), 'The first IP/account authentication attempt should be allowed.');
+assert_true(app_auth_rate_limit($db, $ipRateScope, $ipRateIdentifier, 2, 900, $rateLimitNow), 'The second IP/account authentication attempt should be allowed.');
+assert_true(!app_auth_rate_limit($db, $ipRateScope, $ipRateIdentifier, 2, 900, $rateLimitNow), 'The shared IP limit must reject attempts beyond its configured maximum.');
+if ($originalRemoteAddress === null) {
+    unset($_SERVER['REMOTE_ADDR']);
+} else {
+    $_SERVER['REMOTE_ADDR'] = $originalRemoteAddress;
+}
 $rateLimitHash = hash('sha256', 'ci-login' . "\0" . strtolower(trim($rateLimitIdentifier)));
 $rateLimitLookup = mysqli_prepare($db, 'SELECT identifier_hash FROM auth_rate_limits WHERE scope = ? AND identifier_hash = ? LIMIT 1');
 $rateLimitScope = 'ci-login';
