@@ -196,19 +196,22 @@ ALTER TABLE `admin`
 -- Indexes for table `dishes`
 --
 ALTER TABLE `dishes`
-  ADD PRIMARY KEY (`d_id`);
+  ADD PRIMARY KEY (`d_id`),
+  ADD KEY `idx_dishes_restaurant` (`rs_id`);
 
 --
 -- Indexes for table `remark`
 --
 ALTER TABLE `remark`
-  ADD PRIMARY KEY (`id`);
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_remark_order_history` (`frm_id`, `remarkDate`, `id`);
 
 --
 -- Indexes for table `restaurant`
 --
 ALTER TABLE `restaurant`
-  ADD PRIMARY KEY (`rs_id`);
+  ADD PRIMARY KEY (`rs_id`),
+  ADD KEY `idx_restaurant_category` (`c_id`);
 
 --
 -- Indexes for table `res_category`
@@ -220,17 +223,41 @@ ALTER TABLE `res_category`
 -- Indexes for table `users`
 --
 ALTER TABLE `users`
-  ADD PRIMARY KEY (`u_id`);
+  ADD PRIMARY KEY (`u_id`),
+  ADD UNIQUE KEY `uq_users_username` (`username`),
+  ADD UNIQUE KEY `uq_users_email` (`email`);
 
 --
 -- Indexes for table `users_orders`
 --
 ALTER TABLE `users_orders`
-  ADD PRIMARY KEY (`o_id`);
+  ADD PRIMARY KEY (`o_id`),
+  ADD KEY `idx_users_orders_customer_date` (`u_id`, `date`, `o_id`);
+
+-- Enforce the relationships after all referenced primary keys exist.
+ALTER TABLE `restaurant`
+  ADD CONSTRAINT `fk_restaurant_category`
+  FOREIGN KEY (`c_id`) REFERENCES `res_category` (`c_id`)
+  ON UPDATE CASCADE ON DELETE RESTRICT;
+
+ALTER TABLE `dishes`
+  ADD CONSTRAINT `fk_dishes_restaurant`
+  FOREIGN KEY (`rs_id`) REFERENCES `restaurant` (`rs_id`)
+  ON UPDATE CASCADE ON DELETE RESTRICT;
+
+ALTER TABLE `users_orders`
+  ADD CONSTRAINT `fk_orders_customer`
+  FOREIGN KEY (`u_id`) REFERENCES `users` (`u_id`)
+  ON UPDATE CASCADE ON DELETE RESTRICT;
+
+ALTER TABLE `remark`
+  ADD CONSTRAINT `fk_remark_order`
+  FOREIGN KEY (`frm_id`) REFERENCES `users_orders` (`o_id`)
+  ON UPDATE CASCADE ON DELETE RESTRICT;
 
 --
 -- AUTO_INCREMENT for dumped tables
---
+
 
 --
 -- AUTO_INCREMENT for table `admin`
