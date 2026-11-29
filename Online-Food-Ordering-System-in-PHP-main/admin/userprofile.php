@@ -13,7 +13,7 @@ if (!$orderId) {
     exit('Invalid order identifier.');
 }
 
-$sql = 'SELECT u.u_id, u.f_name, u.l_name, u.email, u.phone, u.status AS user_status, u.date AS registered_at
+$sql = 'SELECT u.u_id, u.f_name, u.l_name, u.email, u.phone, u.address, u.status AS user_status, u.date AS registered_at
         FROM users_orders AS o
         INNER JOIN users AS u ON u.u_id = o.u_id
         WHERE o.o_id = ?
@@ -69,6 +69,7 @@ function profile_escape($value): string
                         <tr><th>Last Name</th><td><?= profile_escape($customer['l_name']) ?></td></tr>
                         <tr><th>Email</th><td><?= profile_escape($customer['email']) ?></td></tr>
                         <tr><th>Phone</th><td><?= profile_escape($customer['phone']) ?></td></tr>
+                        <tr><th>Delivery Address</th><td><?= nl2br(profile_escape($customer['address'])) ?></td></tr>
                         <tr><th>Registered</th><td><?= profile_escape($customer['registered_at']) ?></td></tr>
                         <tr><th>Account Status</th><td><?= (int) $customer['user_status'] === 1 ? 'Active' : 'Blocked' ?></td></tr>
                     </tbody>
