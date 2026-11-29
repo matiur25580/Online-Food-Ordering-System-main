@@ -1,8 +1,8 @@
 <?php
+require_once __DIR__ . "/connection/session.php";
 include("connection/connect.php");
-require_once __DIR__ . "/connection/output.php"; 
+require_once __DIR__ . "/connection/output.php";
 error_reporting(0);
-session_start();
 if (empty($_SESSION['cart_csrf_token'])) {
     $_SESSION['cart_csrf_token'] = bin2hex(random_bytes(32));
 }
@@ -56,6 +56,7 @@ include_once 'product-action.php';
 									
 									
 										echo  '<li class="nav-item"><a href="your_orders.php" class="nav-link active">My Orders</a> </li>';
+                                        echo  '<li class="nav-item"><a href="profile.php" class="nav-link active">My Profile</a> </li>';
 									echo  '<li class="nav-item"><a href="logout.php" class="nav-link active">Logout</a> </li>';
 							}
 

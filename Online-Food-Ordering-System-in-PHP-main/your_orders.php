@@ -2,12 +2,7 @@
 require_once __DIR__ . '/connection/session.php';
 require_once __DIR__ . '/connection/connect.php';
 
-if (empty($_SESSION['user_id'])) {
-    header('Location: login.php');
-    exit;
-}
-
-$userId = (int) $_SESSION['user_id'];
+$userId = app_require_active_customer($db);
 $orderCancelNotice = $_SESSION['order_cancel_notice'] ?? '';
 unset($_SESSION['order_cancel_notice']);
 $orderSuccessNotice = $_SESSION['order_success_notice'] ?? '';
@@ -109,6 +104,7 @@ function customer_order_status(?string $status): array
                 <li class="nav-item"><a class="nav-link" href="index.php">Home</a></li>
                 <li class="nav-item"><a class="nav-link" href="restaurants.php">Restaurants</a></li>
                 <li class="nav-item"><a class="nav-link active" href="your_orders.php">My Orders</a></li>
+                <li class="nav-item"><a class="nav-link" href="profile.php">My Profile</a></li>
                 <li class="nav-item"><a class="nav-link" href="logout.php">Logout</a></li>
             </ul>
         </div>

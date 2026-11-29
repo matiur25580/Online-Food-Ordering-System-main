@@ -2,12 +2,7 @@
 require_once __DIR__ . '/connection/session.php';
 require_once __DIR__ . '/connection/connect.php';
 
-if (empty($_SESSION['user_id'])) {
-    header('Location: login.php');
-    exit;
-}
-
-$userId = (int) $_SESSION['user_id'];
+$userId = app_require_active_customer($db);
 $cart = $_SESSION['cart_item'] ?? [];
 $checkoutMessage = '';
 $cartRows = [];

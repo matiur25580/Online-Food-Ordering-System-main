@@ -2,7 +2,9 @@
 require_once __DIR__ . '/connection/session.php';
 require_once __DIR__ . '/connection/connect.php';
 $loginMessage = '';
-$success = (($_GET['registered'] ?? '') === '1') ? 'Your account was created successfully. Please log in.' : '';
+$success = (($_GET['registered'] ?? '') === '1')
+    ? 'Your account was created successfully. Please log in.'
+    : ((($_GET['account'] ?? '') === 'unavailable') ? 'Your account is unavailable. Please contact support.' : '');
 $loginCsrfToken = app_csrf_token();
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     app_require_csrf_post();
@@ -11,7 +13,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     if ($username === '' || $password === '' || strlen($username) > 100 || strlen($password) > 4096) {
         $loginMessage = 'Invalid username or password.';
     } else {
-        $stmt = mysqli_prepare($db, 'SELECT u_id, password FROM users WHERE username = ? LIMIT 1');
+        $stmt = mysqli_prepare($db, 'SELECT u_id, password, status FROM users WHERE username = ? LIMIT 1');
         $row = null;
         if ($stmt) {
             mysqli_stmt_bind_param($stmt, 's', $username);
@@ -23,7 +25,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             error_log('Customer login query preparation failed: ' . mysqli_error($db));
         }
         $valid = false;
-        if ($row) {
+        if ($row && (int) ($row['status'] ?? 0) === 1) {
             $stored = (string) $row['password'];
             $valid = password_verify($password, $stored);
             // Temporary compatibility path: upgrade legacy MD5 hashes after a successful login.
@@ -110,6 +112,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 									
 									
 										echo  '<li class="nav-item"><a href="your_orders.php" class="nav-link active">My Orders</a> </li>';
+                                                echo  '<li class="nav-item"><a href="profile.php" class="nav-link active">My Profile</a> </li>';
 									echo  '<li class="nav-item"><a href="logout.php" class="nav-link active">Logout</a> </li>';
 							}
 
