@@ -54,7 +54,8 @@ The hardened customer and admin authentication flows share `Online-Food-Ordering
 - Customer login and admin login rotate the session ID after successful authentication.
 - Customer forms and admin state-changing actions use session-bound CSRF tokens and POST validation.
 - Customer and admin logout pages first display a confirmation screen. The actual logout occurs only after a CSRF-protected POST, then clears session data, expires the browser cookie, and destroys the server-side session.
-- Legacy MD5 password hashes are upgraded to `password_hash()` after a valid login. Authentication fails closed if the upgrade cannot be persisted.
+- Legacy MD5 password hashes for pre-existing accounts are upgraded to `password_hash()` only after a valid login. Authentication fails closed if the upgrade cannot be persisted.
+- Fresh database imports do not contain a shared/default admin account or a reusable password hash. Create the first admin with the CLI-only bootstrap script described below.
 
 **Deployment note:** Serve the application over HTTPS in deployed environments. Configure PHP session storage and cookie settings appropriately for the hosting environment. The current implementation does not establish a tested production session-store or multi-server configuration.
 
@@ -66,6 +67,7 @@ The hardened customer and admin authentication flows share `Online-Food-Ordering
 5. Confirm a customer cannot access another customer's order history or cancel another customer's order.
 6. Confirm checkout inserts all order rows or none when an item becomes unavailable or an insert fails.
 7. Confirm legacy MD5 customer/admin accounts are upgraded only after a successful password check and fail closed if the upgrade query fails.
+8. Confirm the initial-admin CLI script refuses web execution, rejects weak input, succeeds only when the admin table is empty, and refuses a second bootstrap attempt.
 
 ### Available Features:
 - Online Food Preview
@@ -93,10 +95,27 @@ The hardened customer and admin authentication flows share `Online-Food-Ordering
 6. Create a Database "code_camp_bd_fos".
 7. Click on the "Import" tab and choose the database file (.sql) which is provided under the folder naming "DATABASE FILE".
 8. After setting up all these, go to the URL "http://localhost/[ PROJECT_FOLDER_NAME ]/"
-9. All the login details are provided inside the project folder, check that out and enter them in order to use it.
+9. Configure the database environment variables for PHP/Apache as described above, then create the initial admin account using the CLI-only setup below.
 
-### Admin Login Info
-Check login details inside project folder.
+### Initial admin setup (fresh installations)
+
+The SQL seed intentionally creates **no admin account**. Do not use or restore the old demo admin credentials from earlier copies of this project.
+
+Set these environment variables in the same terminal/session used to run PHP:
+
+- `FOOD_ADMIN_USERNAME` — 3–100 characters: letters, numbers, dot, underscore or hyphen.
+- `FOOD_ADMIN_EMAIL` — a valid email address.
+- `FOOD_ADMIN_PASSWORD` — at least 16 characters; use a unique password.
+
+Then run from the repository root:
+
+```bash
+php scripts/create_initial_admin.php
+```
+
+The script is CLI-only and refuses to create an account if an admin already exists. It stores a `password_hash()` value and never prints the password. Keep the environment values out of source control and unset them after setup. The admin username has a unique database index.
+
+For an **existing database** imported before this change, back up the database, check for duplicate admin usernames, and apply `Online-Food-Ordering-System-in-PHP-main/DATABASE FILE/migrations/001_admin_username_unique.sql` once before running the bootstrap script (only if no admin account exists). Existing admin accounts remain intact; successful legacy MD5 logins are upgraded by the login flow.
 
 ## Product Gallery
 
