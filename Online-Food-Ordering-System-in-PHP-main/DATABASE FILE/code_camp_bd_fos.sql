@@ -40,8 +40,7 @@ CREATE TABLE `admin` (
 -- Dumping data for table `admin`
 --
 
-INSERT INTO `admin` (`adm_id`, `username`, `password`, `email`, `code`, `date`) VALUES
-(1, 'ccbd', '0d89ec971a7bcfe26d68c177a9d53334', 'admin@gmail.com', '', '2023-02-22 07:18:13');
+-- No default admin account is seeded. Create the first administrator with scripts/create_initial_admin.php.
 
 -- --------------------------------------------------------
 
@@ -190,7 +189,8 @@ CREATE TABLE `users_orders` (
 -- Indexes for table `admin`
 --
 ALTER TABLE `admin`
-  ADD PRIMARY KEY (`adm_id`);
+  ADD PRIMARY KEY (`adm_id`),
+  ADD UNIQUE KEY `uq_admin_username` (`username`);
 
 --
 -- Indexes for table `dishes`
@@ -236,7 +236,7 @@ ALTER TABLE `users_orders`
 -- AUTO_INCREMENT for table `admin`
 --
 ALTER TABLE `admin`
-  MODIFY `adm_id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+  MODIFY `adm_id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=1;
 
 --
 -- AUTO_INCREMENT for table `dishes`
