@@ -270,12 +270,12 @@ $legacyDb = mysqli_connect($dbHost, $dbUser, $dbPassword, 'food_order_legacy_ci'
 assert_true($legacyDb instanceof mysqli, 'Unable to connect to the legacy migration test database.');
 assert_true(mysqli_set_charset($legacyDb, 'utf8mb4'), 'Unable to set legacy test database charset.');
 
-$legacySql = str_replace('ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;', 'ENGINE=InnoDB DEFAULT CHARSET=latin1;', $legacySql);
 $legacySql = str_replace(
     "  ADD PRIMARY KEY (`adm_id`),\n  ADD UNIQUE KEY `uq_admin_username` (`username`),\n  ADD UNIQUE KEY `uq_admin_email` (`email`);",
     "  ADD PRIMARY KEY (`adm_id`);",
     $sql
 );
+$legacySql = str_replace('ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;', 'ENGINE=InnoDB DEFAULT CHARSET=latin1;', $legacySql);
 $legacySql = str_replace(
     "  ADD PRIMARY KEY (`d_id`),\n  ADD KEY `idx_dishes_restaurant` (`rs_id`);",
     "  ADD PRIMARY KEY (`d_id`);",
