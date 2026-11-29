@@ -102,6 +102,8 @@ The hardened customer and admin authentication flows share `Online-Food-Ordering
 
 The SQL seed intentionally creates **no admin account**. Do not use or restore the old demo admin credentials from earlier copies of this project.
 
+The CLI process must also receive the same `DB_HOST`, `DB_USER`, `DB_PASSWORD` and `DB_NAME` values used by the application; web-server environment settings are not automatically inherited by a separate terminal.
+
 Set these environment variables in the same terminal/session used to run PHP:
 
 - `FOOD_ADMIN_USERNAME` — 3–100 characters: letters, numbers, dot, underscore or hyphen.
