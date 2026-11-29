@@ -180,6 +180,12 @@ $item_total += ($item["price"]*$item["quantity"]);
                                 <p>TOTAL</p>
                                 <h3 class="value"><strong><?php echo app_html_escape(number_format((float) $item_total, 2, ".", "")); ?></strong></h3>
                                 <p>Free Delivery!</p>
+                                <?php if (!empty($_SESSION['cart_item']) && is_array($_SESSION['cart_item'])): ?>
+                                    <form method="post" action="dishes.php?res_id=<?php echo (int) $restaurantId; ?>&amp;action=empty" class="m-b-10">
+                                        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($cartCsrfToken, ENT_QUOTES, 'UTF-8'); ?>">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm btn-block">Clear cart</button>
+                                    </form>
+                                <?php endif; ?>
                                 <?php
                                         if($item_total==0){
                                         ?>
