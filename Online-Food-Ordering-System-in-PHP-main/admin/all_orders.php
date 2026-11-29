@@ -206,7 +206,7 @@ if (!$orderQuery) {
     error_log('Admin order list query failed: ' . mysqli_error($db));
     echo '<tr><td colspan="9">Unable to load orders right now.</td></tr>';
 } elseif (mysqli_num_rows($orderQuery) === 0) {
-    echo '<tr><td colspan="8"><center>No orders found.</center></td></tr>';
+    echo '<tr><td colspan="9"><center>No orders found.</center></td></tr>';
 } else {
     $statusLabels = [
         '' => 'Dispatch',
@@ -224,6 +224,7 @@ if (!$orderQuery) {
         $style = $status === 'closed' ? 'primary' : (($status === 'rejected') ? 'danger' : (($status === 'in process') ? 'warning' : 'info'));
         echo '<tr>';
         echo '<td>' . admin_html_escape($order['username']) . '</td>';
+        echo '<td>' . admin_html_escape($order['restaurant_title'] ?? 'Legacy / unassigned') . '</td>';
         echo '<td>' . admin_html_escape($order['title']) . '</td>';
         echo '<td>' . (int) $order['quantity'] . '</td>';
         echo '<td>$' . admin_html_escape(number_format((float) $order['price'], 2, '.', '')) . '</td>';
