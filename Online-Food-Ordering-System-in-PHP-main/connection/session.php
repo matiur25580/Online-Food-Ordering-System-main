@@ -42,3 +42,42 @@ function app_require_csrf_post(): void
         exit('Invalid request token.');
     }
 }
+function app_require_active_customer(mysqli $db): int
+{
+    $userId = $_SESSION['user_id'] ?? null;
+    if (!is_int($userId) && !(is_string($userId) && ctype_digit($userId))) {
+        header('Location: login.php');
+        exit;
+    }
+    $userId = (int) $userId;
+    if ($userId < 1) {
+        unset($_SESSION['user_id']);
+        header('Location: login.php');
+        exit;
+    }
+
+    $stmt = mysqli_prepare($db, 'SELECT status FROM users WHERE u_id = ? LIMIT 1');
+    if (!$stmt) {
+        error_log('Active customer session check preparation failed: ' . mysqli_error($db));
+        http_response_code(500);
+        exit('Unable to verify your account right now.');
+    }
+    mysqli_stmt_bind_param($stmt, 'i', $userId);
+    if (!mysqli_stmt_execute($stmt)) {
+        error_log('Active customer session check failed: ' . mysqli_stmt_error($stmt));
+        mysqli_stmt_close($stmt);
+        http_response_code(500);
+        exit('Unable to verify your account right now.');
+    }
+    $result = mysqli_stmt_get_result($stmt);
+    $row = $result ? mysqli_fetch_assoc($result) : null;
+    mysqli_stmt_close($stmt);
+
+    if (!$row || (int) ($row['status'] ?? 0) !== 1) {
+        unset($_SESSION['user_id']);
+        session_regenerate_id(true);
+        header('Location: login.php?account=unavailable', true, 303);
+        exit;
+    }
+    return $userId;
+}
