@@ -20,7 +20,7 @@ function app_local_image_url(string $directory, $filename, string $fallback = 'i
         $filename === '.' ||
         $filename === '..' ||
         basename($filename) !== $filename ||
-        !preg_match('/\\A[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}\\z/', $filename)
+        !preg_match('/\A[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}\z/', $filename)
     ) {
         return $fallback;
     }
