@@ -1,5 +1,3 @@
-<!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
 <!DOCTYPE html>
 <html lang="en">
 <?php
@@ -8,9 +6,6 @@ require_once __DIR__ . "/connection/output.php";
 error_reporting(0);
 session_start();
 ?>
-<!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
 <head>
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
@@ -53,10 +48,7 @@ session_start();
 							}
 
 						?>
-                        <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-                    </ul>
+                        </ul>
                 </div>
             </div>
         </nav>
@@ -81,9 +73,6 @@ session_start();
                 </div>
             </div>
         </div>
-        <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
         <section class="restaurants-page">
             <div class="container">
                 <div class="row">
@@ -137,10 +126,7 @@ session_start();
                     </div>
 
 
-                    <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-                </div>
+                    </div>
             </div>
     </div>
     </section>
@@ -156,7 +142,4 @@ session_start();
     <script src="js/headroom.js"></script>
     <script src="js/foodpicky.min.js"></script>
 </body>
-<!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
 </html>
