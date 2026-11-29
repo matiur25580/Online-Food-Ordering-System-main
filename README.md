@@ -236,3 +236,10 @@ A vertical gallery of the existing project previews. The first five images show 
 B.Tech, Computer Science & Engineering  
 Bengal Institute of Technology, Kolkata (MAKAUT) - 2023  
 GitHub: https://github.com/matiur25580
+
+
+## Uploaded image directory hardening
+
+Administrator-uploaded restaurant and dish images are stored under `admin/Res_img/` and `admin/Res_img/dishes/`. The upload helper validates the uploaded file's actual MIME type, image metadata and 1 MiB size limit, then assigns a random image-only filename. Both upload directories now include Apache `.htaccess` rules that deny direct requests for server-side script extensions while leaving normal image files available to the application.
+
+If deploying behind **Nginx**, remember that Nginx does not read `.htaccess`; add an equivalent deny rule for script extensions within both image locations in the server configuration. Keep uploaded files non-executable at the web-server level and do not configure a script handler for either directory. The automated test checks that both Apache deny files exist and contain the expected deny rule; it does not replace verification of the actual production web-server configuration.
