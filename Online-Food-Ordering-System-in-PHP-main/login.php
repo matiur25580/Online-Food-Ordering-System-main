@@ -28,11 +28,20 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 $loginMessage = 'Login is temporarily unavailable. Please try again.';
             } else {
                 $result = mysqli_stmt_get_result($stmt);
-                $row = $result ? mysqli_fetch_assoc($result) : null;
-                mysqli_stmt_close($stmt);
+                if ($result === false) {
+                    error_log('Customer login result retrieval failed: ' . mysqli_stmt_error($stmt));
+                    mysqli_stmt_close($stmt);
+                    http_response_code(500);
+                    $loginMessage = 'Login is temporarily unavailable. Please try again.';
+                } else {
+                    $row = mysqli_fetch_assoc($result);
+                    mysqli_stmt_close($stmt);
+                }
             }
         } else {
             error_log('Customer login query preparation failed: ' . mysqli_error($db));
+            http_response_code(500);
+            $loginMessage = 'Login is temporarily unavailable. Please try again.';
         }
         $valid = false;
         if ($loginMessage === '' && $row && (int) ($row['status'] ?? 0) === 1) {
