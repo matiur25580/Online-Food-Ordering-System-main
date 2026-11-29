@@ -309,7 +309,7 @@ $legacySql = str_replace(
 );
 $legacySql = str_replace(
     "  ADD PRIMARY KEY (`o_id`),\n  ADD KEY `idx_users_orders_customer_date` (`u_id`, `date`, `o_id`),\n  ADD KEY `idx_orders_restaurant_date` (`rs_id`, `date`, `o_id`);",
-    "  ADD PRIMARY KEY (`o_id`),\n  ADD KEY `idx_users_orders_customer_date` (`u_id`, `date`, `o_id`);",
+    "  ADD PRIMARY KEY (`o_id`);",
     $legacySql
 );
 $foreignKeys = "-- Enforce the relationships after all referenced primary keys exist.
