@@ -119,6 +119,26 @@ assert_true(mysqli_stmt_execute($userInsert), 'Unable to create the valid custom
 $userId = mysqli_insert_id($db);
 mysqli_stmt_close($userInsert);
 
+// A stale legacy-password upgrade must not overwrite a password changed concurrently.
+$legacyHash = md5('legacy-password-for-ci');
+$setLegacy = mysqli_prepare($db, 'UPDATE users SET password = ? WHERE u_id = ?');
+mysqli_stmt_bind_param($setLegacy, 'si', $legacyHash, $userId);
+assert_true(mysqli_stmt_execute($setLegacy), 'Unable to create legacy password fixture.');
+mysqli_stmt_close($setLegacy);
+$concurrentPassword = 'new-password-set-concurrently';
+$concurrentHash = password_hash($concurrentPassword, PASSWORD_DEFAULT);
+$setConcurrent = mysqli_prepare($db, 'UPDATE users SET password = ? WHERE u_id = ?');
+mysqli_stmt_bind_param($setConcurrent, 'si', $concurrentHash, $userId);
+assert_true(mysqli_stmt_execute($setConcurrent), 'Unable to simulate a concurrent password change.');
+mysqli_stmt_close($setConcurrent);
+$staleUpgradeHash = password_hash('legacy-password-for-ci', PASSWORD_DEFAULT);
+$staleUpgrade = mysqli_prepare($db, 'UPDATE users SET password = ? WHERE u_id = ? AND password = ?');
+mysqli_stmt_bind_param($staleUpgrade, 'sis', $staleUpgradeHash, $userId, $legacyHash);
+$staleUpgradeOk = mysqli_stmt_execute($staleUpgrade);
+$staleUpgradeAffected = mysqli_stmt_affected_rows($staleUpgrade);
+mysqli_stmt_close($staleUpgrade);
+assert_true($staleUpgradeOk && $staleUpgradeAffected === 0, 'A stale legacy password upgrade must not overwrite a concurrent password change.');
+
 $duplicateUser = mysqli_prepare($db, 'INSERT INTO users (username, f_name, l_name, email, phone, password, address) VALUES (?, ?, ?, ?, ?, ?, ?)');
 $duplicateUserName = $userName;
 $otherFirst = 'Other';
