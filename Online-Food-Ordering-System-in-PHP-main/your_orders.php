@@ -1,353 +1,189 @@
-<!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-<!DOCTYPE html>
-<html lang="en">
 <?php
-include("connection/connect.php");
-error_reporting(0);
-session_start();
+require_once __DIR__ . '/connection/session.php';
+require_once __DIR__ . '/connection/connect.php';
 
-// A per-session token protects the order-cancellation form from cross-site requests.
-if (empty($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-}
-
+$userId = app_require_active_customer($db);
 $orderCancelNotice = $_SESSION['order_cancel_notice'] ?? '';
 unset($_SESSION['order_cancel_notice']);
+$orderSuccessNotice = $_SESSION['order_success_notice'] ?? '';
+unset($_SESSION['order_success_notice']);
+$csrfToken = app_csrf_token();
 
-if(empty($_SESSION['user_id']))  
-{
-	header('location:login.php');
+$stmt = mysqli_prepare(
+    $db,
+    'SELECT o_id, title, quantity, price, status, date FROM users_orders WHERE u_id = ? ORDER BY date DESC, o_id DESC'
+);
+$orders = [];
+$orderLoadFailed = false;
+if (!$stmt) {
+    error_log('Unable to prepare customer order history query: ' . mysqli_error($db));
+    $orderLoadFailed = true;
+} else {
+    mysqli_stmt_bind_param($stmt, 'i', $userId);
+    if (!mysqli_stmt_execute($stmt)) {
+        error_log('Customer order history query failed: ' . mysqli_stmt_error($stmt));
+        $orderLoadFailed = true;
+    } else {
+        $result = mysqli_stmt_get_result($stmt);
+        if ($result) {
+            while ($row = mysqli_fetch_assoc($result)) {
+                $orders[] = $row;
+            }
+        } else {
+            error_log('Unable to retrieve customer order history result: ' . mysqli_error($db));
+            $orderLoadFailed = true;
+        }
+    }
+    mysqli_stmt_close($stmt);
 }
-else
-{
-?>
 
+$orderRemarks = [];
+if (!$orderLoadFailed && $orders !== []) {
+    $remarkQuery = mysqli_prepare(
+        $db,
+        'SELECT r.frm_id, r.status, r.remark, r.remarkDate
+         FROM remark AS r
+         INNER JOIN users_orders AS o ON o.o_id = r.frm_id
+         WHERE o.u_id = ?
+         ORDER BY r.remarkDate DESC, r.id DESC'
+    );
+    if (!$remarkQuery) {
+        error_log('Unable to prepare customer order update history query: ' . mysqli_error($db));
+    } else {
+        mysqli_stmt_bind_param($remarkQuery, 'i', $userId);
+        if (mysqli_stmt_execute($remarkQuery)) {
+            $remarkResult = mysqli_stmt_get_result($remarkQuery);
+            if ($remarkResult) {
+                while ($remark = mysqli_fetch_assoc($remarkResult)) {
+                    $orderRemarks[(int) $remark['frm_id']][] = $remark;
+                }
+            }
+        } else {
+            error_log('Customer order update history query failed: ' . mysqli_stmt_error($remarkQuery));
+        }
+        mysqli_stmt_close($remarkQuery);
+    }
+}
+
+function customer_order_status(?string $status): array
+{
+    $value = strtolower(trim((string) $status));
+    if ($value === '' || $value === 'null' || $value === 'pending') {
+        return ['Pending', 'info', true];
+    }
+    if ($value === 'in process') {
+        return ['On the way', 'warning', false];
+    }
+    if ($value === 'closed') {
+        return ['Delivered', 'success', false];
+    }
+    if ($value === 'rejected') {
+        return ['Cancelled', 'danger', false];
+    }
+    return ['Status unavailable', 'secondary', false];
+}
+?>
+<!DOCTYPE html>
+<html lang="en">
 <head>
     <meta charset="utf-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-    <meta name="description" content="">
-    <meta name="author" content="">
-    <link rel="icon" href="#">
     <title>My Orders</title>
     <link href="css/bootstrap.min.css" rel="stylesheet">
     <link href="css/font-awesome.min.css" rel="stylesheet">
     <link href="css/animsition.min.css" rel="stylesheet">
     <link href="css/animate.css" rel="stylesheet">
     <link href="css/style.css" rel="stylesheet">
-    <style type="text/css" rel="stylesheet">
-    .indent-small {
-        margin-left: 5px;
-    }
-
-    .form-group.internal {
-        margin-bottom: 0;
-    }
-
-    .dialog-panel {
-        margin: 10px;
-    }
-
-    .datepicker-dropdown {
-        z-index: 200 !important;
-    }
-
-    .panel-body {
-        background: #e5e5e5;
-        /* Old browsers */
-        background: -moz-radial-gradient(center, ellipse cover, #e5e5e5 0%, #ffffff 100%);
-        /* FF3.6+ */
-        background: -webkit-gradient(radial, center center, 0px, center center, 100%, color-stop(0%, #e5e5e5), color-stop(100%, #ffffff));
-        /* Chrome,Safari4+ */
-        background: -webkit-radial-gradient(center, ellipse cover, #e5e5e5 0%, #ffffff 100%);
-        /* Chrome10+,Safari5.1+ */
-        background: -o-radial-gradient(center, ellipse cover, #e5e5e5 0%, #ffffff 100%);
-        /* Opera 12+ */
-        background: -ms-radial-gradient(center, ellipse cover, #e5e5e5 0%, #ffffff 100%);
-        /* IE10+ */
-        background: radial-gradient(ellipse at center, #e5e5e5 0%, #ffffff 100%);
-        /* W3C */
-        filter: progid:DXImageTransform.Microsoft.gradient(startColorstr='#e5e5e5', endColorstr='#ffffff', GradientType=1);
-        font: 600 15px "Open Sans", Arial, sans-serif;
-    }
-
-    label.control-label {
-        font-weight: 600;
-        color: #777;
-    }
-
-    /* 
-table { 
-	width: 750px; 
-	border-collapse: collapse; 
-	margin: auto;
-	
-	}
-
-/* Zebra striping */
-    /* tr:nth-of-type(odd) { 
-	background: #eee; 
-	}
-
-th { 
-	background: #404040; 
-	color: white; 
-	font-weight: bold; 
-	
-	}
-
-td, th { 
-	padding: 10px; 
-	border: 1px solid #ccc; 
-	text-align: left; 
-	font-size: 14px;
-	
-	} */
-    @media only screen and (max-width: 760px),
-    (min-device-width: 768px) and (max-device-width: 1024px) {
-
-        /* table { 
-	  	width: 100%; 
-	}
-
-	
-	table, thead, tbody, th, td, tr { 
-		display: block; 
-	} */
-
-
-        /* thead tr { 
-		position: absolute;
-		top: -9999px;
-		left: -9999px;
-	}
-	
-	tr { border: 1px solid #ccc; } */
-
-        /* td { 
-		
-		border: none;
-		border-bottom: 1px solid #eee; 
-		position: relative;
-		padding-left: 50%; 
-	}
-
-	td:before { 
-		
-		position: absolute;
-	
-		top: 6px;
-		left: 6px;
-		width: 45%; 
-		padding-right: 10px; 
-		white-space: nowrap;
-		
-		content: attr(data-column);
-
-		color: #000;
-		font-weight: bold;
-	} */
-
-    }
-    </style>
-
 </head>
-
 <body>
-
-
-    <header id="header" class="header-scroll top-header headrom">
-
-        <nav class="navbar navbar-dark">
-            <div class="container">
-                <button class="navbar-toggler hidden-lg-up" type="button" data-toggle="collapse" data-target="#mainNavbarCollapse">&#9776;</button>
-                <a class="navbar-brand" href="index.php"> <img class="img-rounded" src="images/logo.png" alt="" width="18%"> </a>
-                <div class="collapse navbar-toggleable-md  float-lg-right" id="mainNavbarCollapse">
-                    <ul class="nav navbar-nav">
-                        <li class="nav-item"> <a class="nav-link active" href="index.php">Home <span class="sr-only">(current)</span></a> </li>
-                        <li class="nav-item"> <a class="nav-link active" href="restaurants.php">Restaurants <span class="sr-only"></span></a> </li>
-
-                        <?php
-						if(empty($_SESSION["user_id"]))
-							{
-								echo '<li class="nav-item"><a href="login.php" class="nav-link active">Login</a> </li>
-							  <li class="nav-item"><a href="registration.php" class="nav-link active">Register</a> </li>';
-							}
-						else
-							{
-									
-									
-									echo  '<li class="nav-item"><a href="your_orders.php" class="nav-link active">My Orders</a> </li>';
-									echo  '<li class="nav-item"><a href="logout.php" class="nav-link active">Logout</a> </li>';
-							}
-
-						?>
-
-                    </ul>
-                </div>
-            </div>
-        </nav>
-
-    </header>
-    <div class="page-wrapper">
-
-
-
-        <div class="inner-page-hero bg-image" data-image-src="images/img/pimg.jpg">
-            <div class="container"> </div>
-
+<header id="header" class="header-scroll top-header headrom">
+    <nav class="navbar navbar-dark">
+        <div class="container">
+            <a class="navbar-brand" href="index.php"><img class="img-rounded" src="images/logo.png" alt="Home" width="18%"></a>
+            <ul class="nav navbar-nav">
+                <li class="nav-item"><a class="nav-link" href="index.php">Home</a></li>
+                <li class="nav-item"><a class="nav-link" href="restaurants.php">Restaurants</a></li>
+                <li class="nav-item"><a class="nav-link active" href="your_orders.php">My Orders</a></li>
+                <li class="nav-item"><a class="nav-link" href="profile.php">My Profile</a></li>
+                <li class="nav-item"><a class="nav-link" href="logout.php">Logout</a></li>
+            </ul>
         </div>
-        <div class="result-show">
-            <div class="container">
-                <div class="row">
-
-
+    </nav>
+</header>
+<div class="page-wrapper">
+    <section class="restaurants-page">
+        <div class="container m-t-30">
+            <h2>My Orders</h2>
+            <?php if ($orderSuccessNotice !== ''): ?>
+                <div class="alert alert-success" role="status"><?php echo htmlspecialchars((string) $orderSuccessNotice, ENT_QUOTES, 'UTF-8'); ?></div>
+            <?php endif; ?>
+            <?php if ($orderCancelNotice !== ''): ?>
+                <div class="alert alert-info" role="status"><?php echo htmlspecialchars((string) $orderCancelNotice, ENT_QUOTES, 'UTF-8'); ?></div>
+            <?php endif; ?>
+            <?php if ($orderLoadFailed): ?>
+                <div class="alert alert-danger" role="alert">Unable to load your orders right now. Please try again later.</div>
+            <?php elseif ($orders === []): ?>
+                <div class="alert alert-info" role="status">You have no orders placed yet.</div>
+            <?php else: ?>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-hover">
+                        <thead><tr><th>Item</th><th>Quantity</th><th>Price</th><th>Status</th><th>Date</th><th>Order updates</th><th>Action</th></tr></thead>
+                        <tbody>
+                        <?php foreach ($orders as $order): ?>
+                            <?php [$statusLabel, $statusStyle, $canCancel] = customer_order_status(isset($order['status']) ? (string) $order['status'] : null); ?>
+                            <tr>
+                                <td><?php echo htmlspecialchars((string) $order['title'], ENT_QUOTES, 'UTF-8'); ?></td>
+                                <td><?php echo (int) $order['quantity']; ?></td>
+                                <td>$<?php echo htmlspecialchars(number_format((float) $order['price'], 2, '.', ''), ENT_QUOTES, 'UTF-8'); ?></td>
+                                <td><span class="label label-<?php echo htmlspecialchars($statusStyle, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($statusLabel, ENT_QUOTES, 'UTF-8'); ?></span></td>
+                                <td><?php echo htmlspecialchars((string) $order['date'], ENT_QUOTES, 'UTF-8'); ?></td>
+                                <td>
+                                    <?php
+                                    $history = $orderRemarks[(int) $order['o_id']] ?? [];
+                                    if ($history !== []):
+                                    ?>
+                                        <details>
+                                            <summary>View updates (<?= count($history) ?>)</summary>
+                                            <ul class="list-unstyled">
+                                                <?php foreach ($history as $entry): ?>
+                                                    <li class="m-t-10">
+                                                        <strong><?= htmlspecialchars((string) ($entry['status'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></strong>
+                                                        <small class="text-muted"><?= htmlspecialchars((string) ($entry['remarkDate'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></small>
+                                                        <div><?= nl2br(htmlspecialchars((string) ($entry['remark'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')) ?></div>
+                                                    </li>
+                                                <?php endforeach; ?>
+                                            </ul>
+                                        </details>
+                                    <?php else: ?>
+                                        <span class="text-muted">No updates yet</span>
+                                    <?php endif; ?>
+                                </td>
+                                <td>
+                                    <?php if ($canCancel): ?>
+                                        <form action="delete_orders.php" method="post" onsubmit="return confirm('Are you sure you want to cancel this order?');">
+                                            <input type="hidden" name="order_del" value="<?php echo (int) $order['o_id']; ?>">
+                                            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>">
+                                            <button type="submit" class="btn btn-danger btn-xs" aria-label="Cancel order">Cancel</button>
+                                        </form>
+                                    <?php else: ?>
+                                        <span aria-label="No action available">—</span>
+                                    <?php endif; ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
                 </div>
-            </div>
+            <?php endif; ?>
+            <p><a href="restaurants.php">Order more food</a></p>
         </div>
-
-        <section class="restaurants-page">
-            <div class="container">
-                <div class="row">
-                    <div class="col-xs-12">
-                    </div>
-                    <div class="col-xs-12">
-                        <div class="bg-gray">
-                            <div class="row">
-
-                                <?php if ($orderCancelNotice !== ''): ?>
-                                    <div class="alert alert-info" role="status"><?php echo htmlspecialchars($orderCancelNotice, ENT_QUOTES, 'UTF-8'); ?></div>
-                                <?php endif; ?>
-                                <table class="table table-bordered table-hover">
-                                    <thead style="background: #404040; color:white;">
-                                        <tr>
-
-                                            <th>Item</th>
-                                            <th>Quantity</th>
-                                            <th>Price</th>
-                                            <th>Status</th>
-                                            <th>Date</th>
-                                            <th>Action</th>
-
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-
-
-                                        <?php 
-				
-                        $query = mysqli_prepare($db, "SELECT * FROM users_orders WHERE u_id = ? ORDER BY date DESC");
-                        if (!$query) {
-                            error_log('Unable to prepare customer order history query: ' . mysqli_error($db));
-                            echo '<td colspan="6"><center>Unable to load your orders right now.</center></td>';
-                        } else {
-                            $userId = (int) $_SESSION['user_id'];
-                            mysqli_stmt_bind_param($query, "i", $userId);
-                            mysqli_stmt_execute($query);
-                            $query_res = mysqli_stmt_get_result($query);
-                            if (!$query_res || mysqli_num_rows($query_res) === 0) {
-                                echo '<td colspan="6"><center>You have no orders placed yet.</center></td>';
-                            } else {
-                                while ($row = mysqli_fetch_assoc($query_res)) {
-						
-							?>
-                                        <tr>
-                                            <td data-column="Item"> <?php echo htmlspecialchars((string) $row['title'], ENT_QUOTES, 'UTF-8'); ?></td>
-                                            <td data-column="Quantity"> <?php echo $row['quantity']; ?></td>
-                                            <td data-column="price">$<?php echo $row['price']; ?></td>
-                                            <td data-column="status">
-                                                <?php 
-																			$status=$row['status'];
-																			if($status=="" or $status=="NULL")
-																			{
-																			?>
-                                                <button type="button" class="btn btn-info"><span class="fa fa-bars" aria-hidden="true"></span> Dispatch</button>
-                                                <?php 
-																			  }
-																			   if($status=="in process")
-																			 { ?>
-                                                <button type="button" class="btn btn-warning"><span class="fa fa-cog fa-spin" aria-hidden="true"></span> On The Way!</button>
-                                                <?php
-																				}
-																			if($status=="closed")
-																				{
-																			?>
-                                                <button type="button" class="btn btn-success"><span class="fa fa-check-circle" aria-hidden="true"></span> Delivered</button>
-                                                <?php 
-																			} 
-																			?>
-                                                <?php
-																			if($status=="rejected")
-																				{
-																			?>
-                                                <button type="button" class="btn btn-danger"> <i class="fa fa-close"></i> Cancelled</button>
-                                                <?php 
-																			} 
-																			?>
-
-
-
-
-
-
-                                            </td>
-                                            <td data-column="Date"> <?php echo htmlspecialchars((string) $row['date'], ENT_QUOTES, 'UTF-8'); ?></td>
-                                            <td data-column="Action">
-                                                <form action="delete_orders.php" method="post" onsubmit="return confirm('Are you sure you want to cancel your order?');">
-                                                    <input type="hidden" name="order_del" value="<?php echo (int) $row['o_id']; ?>">
-                                                    <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
-                                                    <button type="submit" class="btn btn-danger btn-flat btn-addon btn-xs m-b-10" aria-label="Cancel order">
-                                                        <i class="fa fa-trash-o" style="font-size:16px" aria-hidden="true"></i>
-                                                    </button>
-                                                </form>
-                                            </td>
-
-                                        </tr>
-
-
-                                        <?php } } mysqli_stmt_close($query); } ?>
-
-
-
-
-                                    </tbody>
-                                </table>
-
-
-
-                            </div>
-
-                        </div>
-
-
-
-                    </div>
-
-
-
-                </div>
-            </div>
-    </div>
     </section>
-
-
-    <?php include "include/footer.php" ?>
-
-    </div>
-
-
-    <script src="js/jquery.min.js"></script>
-    <script src="js/tether.min.js"></script>
-    <script src="js/bootstrap.min.js"></script>
-    <script src="js/animsition.min.js"></script>
-    <script src="js/bootstrap-slider.min.js"></script>
-    <script src="js/jquery.isotope.min.js"></script>
-    <script src="js/headroom.js"></script>
-    <script src="js/foodpicky.min.js"></script>
+    <?php include __DIR__ . '/include/footer.php'; ?>
+</div>
+<script src="js/jquery.min.js"></script>
+<script src="js/tether.min.js"></script>
+<script src="js/bootstrap.min.js"></script>
+<script src="js/animsition.min.js"></script>
+<script src="js/foodpicky.min.js"></script>
 </body>
-
 </html>
-<?php
-}
-?>

@@ -7,9 +7,8 @@
                 <!DOCTYPE html>
                 <html lang="en">
                 <?php
-include("../connection/connect.php");
+require_once __DIR__ . '/../connection/connect.php';
 error_reporting(0);
-session_start();
 
 ?>
 
@@ -202,45 +201,36 @@ session_start();
 
 
                                                             <?php
-												$sql="SELECT * FROM dishes order by d_id desc";
-												$query=mysqli_query($db,$sql);
-												
-													if(!mysqli_num_rows($query) > 0 )
-														{
-															echo '<td colspan="11"><center>No Menu</center></td>';
-														}
-													else
-														{				
-																	while($rows=mysqli_fetch_array($query))
-																		{
-																				$mql="select * from restaurant where rs_id='".$rows['rs_id']."'";
-																				$newquery=mysqli_query($db,$mql);
-																				$fetch=mysqli_fetch_array($newquery);
-																				
-																				
-																					echo '<tr><td>'.$fetch['title'].'</td>
-																					
-																								<td>'.$rows['title'].'</td>
-																								<td>'.$rows['slogan'].'</td>
-																								<td>$'.$rows['price'].'</td>
-																								
-																								
-																								<td><div class="col-md-3 col-lg-8 m-b-10">
-																								<center><img src="Res_img/dishes/'.$rows['img'].'" class="img-responsive  radius" style="max-height:100px;max-width:150px;" /></center>
-																								</div></td>
-																								
-																							
-																									 <td><form method="post" action="delete_menu.php" onsubmit="return confirm(\'Delete this menu item?\');" style="display:inline"><input type="hidden" name="menu_del" value="'.$rows['d_id'].'">'.admin_csrf_input().'<button type="submit" class="btn btn-danger btn-flat btn-addon btn-xs m-b-10" aria-label="Delete menu item"><i class="fa fa-trash-o" style="font-size:16px"></i></button></form> 
-																									 <a href="update_menu.php?menu_upd='.$rows['d_id'].'" class="btn btn-info btn-flat btn-addon btn-sm m-b-10 m-l-5"><i class="fa fa-edit"></i></a>
-																									</td></tr>';
-																					 
-																						
-																						
-																		}	
-														}
-												
-											
-											?>
+$menuQuery = mysqli_query(
+    $db,
+    'SELECT d.*, r.title AS restaurant_title
+     FROM dishes AS d
+     INNER JOIN restaurant AS r ON r.rs_id = d.rs_id
+     ORDER BY d.d_id DESC'
+);
+if (!$menuQuery) {
+    error_log('Admin menu list query failed: ' . mysqli_error($db));
+    echo '<tr><td colspan="6">Unable to load menu items right now.</td></tr>';
+} elseif (mysqli_num_rows($menuQuery) === 0) {
+    echo '<tr><td colspan="6"><center>No menu items found.</center></td></tr>';
+} else {
+    while ($dish = mysqli_fetch_assoc($menuQuery)) {
+        $dishId = (int) $dish['d_id'];
+        $imageName = admin_html_escape(basename((string) $dish['img']));
+        echo '<tr>';
+        echo '<td>' . admin_html_escape($dish['restaurant_title']) . '</td>';
+        echo '<td>' . admin_html_escape($dish['title']) . '</td>';
+        echo '<td>' . admin_html_escape($dish['slogan']) . '</td>';
+        echo '<td>$' . admin_html_escape(number_format((float) $dish['price'], 2, '.', '')) . '</td>';
+        echo '<td><div class="col-md-3 col-lg-8 m-b-10"><center><img src="Res_img/dishes/' . $imageName . '" alt="" class="img-responsive radius" style="max-height:100px;max-width:150px;"></center></div></td>';
+        echo '<td><form method="post" action="delete_menu.php" onsubmit="return confirm(\'Delete this menu item?\');" style="display:inline">';
+        echo '<input type="hidden" name="menu_del" value="' . $dishId . '">' . admin_csrf_input();
+        echo '<button type="submit" class="btn btn-danger btn-flat btn-addon btn-xs m-b-10" aria-label="Delete menu item"><i class="fa fa-trash-o" style="font-size:16px"></i></button></form> ';
+        echo '<a href="update_menu.php?menu_upd=' . $dishId . '" class="btn btn-info btn-flat btn-addon btn-sm m-b-10 m-l-5">Edit</a>';
+        echo '</td></tr>';
+    }
+}
+?>
 
 
                                                             <!-- /*!

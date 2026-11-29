@@ -1,70 +1,96 @@
-<!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-<!DOCTYPE html>
-<html lang="en">
 <?php
+require_once __DIR__ . '/connection/session.php';
+require_once __DIR__ . '/connection/connect.php';
+$registrationMessage = '';
+$registrationCsrfToken = app_csrf_token();
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    app_require_csrf_post();
+    $usernameInput = $_POST['username'] ?? '';
+    $firstNameInput = $_POST['firstname'] ?? '';
+    $lastNameInput = $_POST['lastname'] ?? '';
+    $emailInput = $_POST['email'] ?? '';
+    $phoneInput = $_POST['phone'] ?? '';
+    $passwordInput = $_POST['password'] ?? '';
+    $confirmPasswordInput = $_POST['cpassword'] ?? '';
+    $addressInput = $_POST['address'] ?? '';
 
-session_start(); 
-error_reporting(0); 
-include("connection/connect.php"); 
-// Registration validates submitted identity details, checks uniqueness, and stores only a password hash.
-if (isset($_POST['submit'])) {
-    $username = trim($_POST['username'] ?? '');
-    $firstName = trim($_POST['firstname'] ?? '');
-    $lastName = trim($_POST['lastname'] ?? '');
-    $email = strtolower(trim($_POST['email'] ?? ''));
-    $phone = trim($_POST['phone'] ?? '');
-    $password = $_POST['password'] ?? '';
-    $confirmPassword = $_POST['cpassword'] ?? '';
-    $address = trim($_POST['address'] ?? '');
+    $username = is_string($usernameInput) ? trim($usernameInput) : '';
+    $firstName = is_string($firstNameInput) ? trim($firstNameInput) : '';
+    $lastName = is_string($lastNameInput) ? trim($lastNameInput) : '';
+    $email = is_string($emailInput) ? strtolower(trim($emailInput)) : '';
+    $phone = is_string($phoneInput) ? trim($phoneInput) : '';
+    $password = is_string($passwordInput) ? $passwordInput : '';
+    $confirmPassword = is_string($confirmPasswordInput) ? $confirmPasswordInput : '';
+    $address = is_string($addressInput) ? trim($addressInput) : '';
 
     if ($username === '' || $firstName === '' || $lastName === '' || $email === '' || $phone === '' || $password === '' || $confirmPassword === '') {
-        $message = "All fields must be Required!";
+        $registrationMessage = 'All required fields must be completed.';
+    } elseif (strlen($username) > 100 || strlen($firstName) > 100 || strlen($lastName) > 100 || strlen($email) > 190 || strlen($phone) > 20 || strlen($address) > 2000) {
+        $registrationMessage = 'One or more fields exceed the allowed length.';
+    } elseif (!preg_match('/^[A-Za-z0-9_.-]{3,100}$/', $username)) {
+        $registrationMessage = 'Username must be 3-100 characters and use letters, numbers, dots, underscores or hyphens.';
     } elseif ($password !== $confirmPassword) {
-        echo "<script>alert('Password not match');</script>";
-    } elseif (strlen($password) < 8) {
-        echo "<script>alert('Password must be at least 8 characters');</script>";
-    } elseif (strlen($phone) < 10) {
-        echo "<script>alert('Invalid phone number!');</script>";
+        $registrationMessage = 'Passwords do not match.';
+    } elseif (strlen($password) < 12 || strlen($password) > 4096) {
+        $registrationMessage = 'Password must contain at least 12 characters.';
     } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        echo "<script>alert('Invalid email address please type a valid email!');</script>";
+        $registrationMessage = 'Please enter a valid email address.';
+    } elseif (!preg_match('/^[0-9+() .-]{7,20}$/', $phone)) {
+        $registrationMessage = 'Please enter a valid phone number.';
     } else {
-        $check = mysqli_prepare($db, "SELECT username, email FROM users WHERE username = ? OR email = ? LIMIT 1");
+        $check = mysqli_prepare($db, 'SELECT username, email FROM users WHERE username = ? OR email = ? LIMIT 1');
         if ($check) {
-            mysqli_stmt_bind_param($check, "ss", $username, $email);
-            mysqli_stmt_execute($check);
-            $result = mysqli_stmt_get_result($check);
-            $existing = $result ? mysqli_fetch_assoc($result) : null;
-            mysqli_stmt_close($check);
-
-            if ($existing && strcasecmp($existing['username'], $username) === 0) {
-                echo "<script>alert('Username Already exists!');</script>";
-            } elseif ($existing && strcasecmp($existing['email'], $email) === 0) {
-                echo "<script>alert('Email Already exists!');</script>";
+            mysqli_stmt_bind_param($check, 'ss', $username, $email);
+            if (!mysqli_stmt_execute($check)) {
+                error_log('Customer registration lookup failed: ' . mysqli_stmt_error($check));
+                mysqli_stmt_close($check);
+                $registrationMessage = 'Registration could not be completed. Please try again.';
+            } else {
+                $result = mysqli_stmt_get_result($check);
+                $existing = $result ? mysqli_fetch_assoc($result) : null;
+                mysqli_stmt_close($check);
+            }
+            if ($registrationMessage !== '') {
+                // Fail closed when the duplicate-account lookup cannot be completed.
+            } elseif ($existing && strcasecmp((string) $existing['username'], $username) === 0) {
+                $registrationMessage = 'That username is already in use.';
+            } elseif ($existing && strcasecmp((string) $existing['email'], $email) === 0) {
+                $registrationMessage = 'That email address is already in use.';
             } else {
                 $passwordHash = password_hash($password, PASSWORD_DEFAULT);
-                $insert = mysqli_prepare($db, "INSERT INTO users (username, f_name, l_name, email, phone, password, address) VALUES (?, ?, ?, ?, ?, ?, ?)");
+                $insert = mysqli_prepare($db, 'INSERT INTO users (username, f_name, l_name, email, phone, password, address) VALUES (?, ?, ?, ?, ?, ?, ?)');
                 if ($insert) {
-                    mysqli_stmt_bind_param($insert, "sssssss", $username, $firstName, $lastName, $email, $phone, $passwordHash, $address);
+                    mysqli_stmt_bind_param($insert, 'sssssss', $username, $firstName, $lastName, $email, $phone, $passwordHash, $address);
                     if (mysqli_stmt_execute($insert)) {
                         mysqli_stmt_close($insert);
-                        header("Location: login.php");
+                        header('Location: login.php?registered=1');
                         exit;
                     }
+                    $dbError = mysqli_stmt_errno($insert);
                     mysqli_stmt_close($insert);
+                    if ($dbError === 1062) {
+                        $registrationMessage = 'That username or email address is already in use.';
+                    } else {
+                        error_log('Customer registration insert failed with database error ' . $dbError);
+                        $registrationMessage = 'Registration could not be completed. Please try again.';
+                    }
+                } else {
+                    error_log('Customer registration insert preparation failed: ' . mysqli_error($db));
+                    $registrationMessage = 'Registration could not be completed. Please try again.';
                 }
-                $message = "Registration could not be completed. Please try again.";
             }
         } else {
-            $message = "Registration could not be completed. Please try again.";
+            error_log('Customer registration lookup preparation failed: ' . mysqli_error($db));
+            $registrationMessage = 'Registration could not be completed. Please try again.';
         }
     }
 }
 ?>
-<!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
+<!DOCTYPE html>
+<!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+<html lang="en">
 
-
+<!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
 <head>
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
@@ -79,14 +105,10 @@ if (isset($_POST['submit'])) {
     <link href="css/animate.css" rel="stylesheet">
     <link href="css/style.css" rel="stylesheet">
 </head>
-<!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
+<!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
 <body>
-    <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-    <div style=" background-image: url('images/img/pimg.jpg');">
+    <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+<div style=" background-image: url('images/img/pimg.jpg');">
         <header id="header" class="header-scroll top-header headrom">
             <nav class="navbar navbar-dark">
                 <div class="container">
@@ -126,19 +148,17 @@ if (isset($_POST['submit'])) {
 
                 </ul>
             </div>
-            <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-            <section class="contact-page inner-page">
+            <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+<section class="contact-page inner-page">
                 <div class="container ">
                     <div class="row ">
                         <div class="col-md-12">
                             <div class="widget">
                                 <div class="widget-body">
-                                    <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-                                    <form action="" method="post">
+                                    <?php if ($registrationMessage !== ""): ?><div class="alert alert-danger" role="alert"><?php echo htmlspecialchars($registrationMessage, ENT_QUOTES, "UTF-8"); ?></div><?php endif; ?>
+                                    <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+<form action="" method="post">
+                                        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($registrationCsrfToken, ENT_QUOTES, "UTF-8"); ?>">
                                         <div class="row">
                                             <div class="form-group col-sm-12">
                                                 <label for="exampleInputEmail1">User-Name</label>
@@ -191,11 +211,8 @@ if (isset($_POST['submit'])) {
                     </div>
                 </div>
             </section>
-            <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-
-            <?php include "include/footer.php" ?>
+            <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+<?php include "include/footer.php" ?>
 
         </div>
 
@@ -208,7 +225,5 @@ if (isset($_POST['submit'])) {
         <script src="js/headroom.js"></script>
         <script src="js/foodpicky.min.js"></script>
 </body>
-<!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
+<!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
 </html>

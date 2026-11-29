@@ -1,402 +1,178 @@
-<?php require_once __DIR__ . '/auth_guard.php'; ?>
-                <!-- /*!
-* Author Name: Matiur Rahaman.
-* GitHub link: https://github.com/matiur25580
+<?php
+declare(strict_types=1);
 
-*/ -->
-                <!DOCTYPE html>
-                <html lang="en">
-                <!-- /*!
-* Author Name: Matiur Rahaman.
-* GitHub link: https://github.com/matiur25580
+require_once __DIR__ . '/auth_guard.php';
+require_once __DIR__ . '/../connection/connect.php';
 
-*/ -->
-                <?php
-
-
-session_start();
-error_reporting(0);
-include("../connection/connect.php");
-
-if(isset($_POST['submit'] ))
-{
-    if(empty($_POST['uname']) ||
-   	    empty($_POST['fname'])|| 
-		empty($_POST['lname']) ||  
-		empty($_POST['email'])||
-		empty($_POST['password'])||
-		empty($_POST['phone']))
-		{
-			$error = '<div class="alert alert-danger alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																<strong>All fields Required!</strong>
-															</div>';
-		}
-	else
-	{
-		
-
-	
-	
-    if(!filter_var($_POST['email'], FILTER_VALIDATE_EMAIL)) // Validate email address
-    {
-       	$error = '<div class="alert alert-danger alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																<strong>invalid email!</strong>
-															</div>';
-    }
-	elseif(strlen($_POST['password']) < 6)
-	{
-		$error = '<div class="alert alert-danger alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																<strong>Password must be >=6!</strong>
-															</div>';
-	}
-	
-	elseif(strlen($_POST['phone']) < 10)
-	{
-		$error = '<div class="alert alert-danger alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																<strong>invalid phone!</strong>
-															</div>';
-	}
-	
-	else{
-       
-	
-	$newPasswordHash = password_hash($_POST['password'], PASSWORD_DEFAULT);
-	$update = mysqli_prepare($db, "UPDATE users SET username = ?, f_name = ?, l_name = ?, email = ?, phone = ?, password = ? WHERE u_id = ?");
-	if ($update) {
-		$userId = (string) ($_GET['user_upd'] ?? '');
-		mysqli_stmt_bind_param($update, "sssssss", $_POST['uname'], $_POST['fname'], $_POST['lname'], $_POST['email'], $_POST['phone'], $newPasswordHash, $userId);
-		mysqli_stmt_execute($update);
-		mysqli_stmt_close($update);
-	}
-			$success = 	'<div class="alert alert-success alert-dismissible fade show">
-																<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-																<strong>User Updated!</strong></div>';
-	
-    }
-	}
-
+$userIdValue = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST'
+    ? ($_POST['user_id'] ?? null)
+    : ($_GET['user_upd'] ?? null);
+$userId = is_string($userIdValue) && ctype_digit($userIdValue) ? (int) $userIdValue : filter_var($userIdValue, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+if (!$userId || $userId < 1) {
+    http_response_code(400);
+    exit('Invalid customer identifier.');
 }
 
+$error = '';
+$updated = (($_GET['updated'] ?? '') === '1');
+
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    admin_require_csrf_post();
+    $username = $_POST['uname'] ?? null;
+    $firstName = $_POST['fname'] ?? null;
+    $lastName = $_POST['lname'] ?? null;
+    $email = $_POST['email'] ?? null;
+    $phone = $_POST['phone'] ?? null;
+    $password = $_POST['password'] ?? null;
+
+    if (!is_string($username) || !is_string($firstName) || !is_string($lastName) ||
+        !is_string($email) || !is_string($phone) || !is_string($password)) {
+        $error = 'Please submit valid customer details.';
+    } else {
+        $username = trim($username);
+        $firstName = trim($firstName);
+        $lastName = trim($lastName);
+        $email = trim($email);
+        $phone = trim($phone);
+
+        if (!preg_match('/^[A-Za-z0-9_.-]{3,50}$/', $username) ||
+            $firstName === '' || mb_strlen($firstName, 'UTF-8') > 100 ||
+            $lastName === '' || mb_strlen($lastName, 'UTF-8') > 100 ||
+            !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 222 ||
+            !preg_match('/^[0-9+() .-]{7,20}$/', $phone) ||
+            ($password !== '' && (strlen($password) < 12 || strlen($password) > 4096))) {
+            $error = 'Customer details do not meet the allowed format or length.';
+        } else {
+            $duplicate = mysqli_prepare(
+                $db,
+                'SELECT u_id FROM users WHERE (username = ? OR email = ?) AND u_id <> ? LIMIT 1'
+            );
+            if (!$duplicate) {
+                error_log('Admin customer duplicate check prepare failed: ' . mysqli_error($db));
+                http_response_code(500);
+                $error = 'Unable to update this customer right now.';
+            } else {
+                mysqli_stmt_bind_param($duplicate, 'ssi', $username, $email, $userId);
+                $checked = mysqli_stmt_execute($duplicate);
+                $duplicateResult = $checked ? mysqli_stmt_get_result($duplicate) : false;
+                $duplicateRow = $duplicateResult ? mysqli_fetch_assoc($duplicateResult) : null;
+                mysqli_stmt_close($duplicate);
+
+                if (!$checked) {
+                    error_log('Admin customer duplicate check failed.');
+                    http_response_code(500);
+                    $error = 'Unable to update this customer right now.';
+                } elseif ($duplicateRow) {
+                    $error = 'That username or email is already in use.';
+                } else {
+                    if ($password === '') {
+                        $update = mysqli_prepare(
+                            $db,
+                            'UPDATE users SET username = ?, f_name = ?, l_name = ?, email = ?, phone = ? WHERE u_id = ?'
+                        );
+                        if ($update) {
+                            mysqli_stmt_bind_param($update, 'sssssi', $username, $firstName, $lastName, $email, $phone, $userId);
+                        }
+                    } else {
+                        $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+                        if ($passwordHash === false) {
+                            http_response_code(500);
+                            $error = 'Unable to update this customer right now.';
+                            $update = false;
+                        } else {
+                            $update = mysqli_prepare(
+                            $db,
+                            'UPDATE users SET username = ?, f_name = ?, l_name = ?, email = ?, phone = ?, password = ? WHERE u_id = ?'
+                        );
+                            if ($update) {
+                                mysqli_stmt_bind_param($update, 'ssssssi', $username, $firstName, $lastName, $email, $phone, $passwordHash, $userId);
+                            }
+                        }
+                    }
+
+                    if (!$update && $error !== '') {
+                        // Password hashing failed; retain the error and do not execute an update.
+                    } elseif (!$update) {
+                        error_log('Admin customer update prepare failed: ' . mysqli_error($db));
+                        http_response_code(500);
+                        $error = 'Unable to update this customer right now.';
+                    } else {
+                        $saved = mysqli_stmt_execute($update);
+                        $affected = mysqli_stmt_affected_rows($update);
+                        mysqli_stmt_close($update);
+                        if (!$saved) {
+                            error_log('Admin customer update failed.');
+                            http_response_code(500);
+                            $error = 'Unable to update this customer right now.';
+                        } elseif ($affected < 0) {
+                            $error = 'Unable to update this customer right now.';
+                        } else {
+                            header('Location: update_users.php?user_upd=' . $userId . '&updated=1', true, 303);
+                            exit;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+$stmt = mysqli_prepare(
+    $db,
+    'SELECT username, f_name, l_name, email, phone FROM users WHERE u_id = ? LIMIT 1'
+);
+if (!$stmt) {
+    error_log('Admin customer profile prepare failed: ' . mysqli_error($db));
+    http_response_code(500);
+    exit('Unable to load this customer.');
+}
+mysqli_stmt_bind_param($stmt, 'i', $userId);
+if (!mysqli_stmt_execute($stmt)) {
+    error_log('Admin customer profile lookup failed: ' . mysqli_stmt_error($stmt));
+    mysqli_stmt_close($stmt);
+    http_response_code(500);
+    exit('Unable to load this customer.');
+}
+$result = mysqli_stmt_get_result($stmt);
+$customer = $result ? mysqli_fetch_assoc($result) : null;
+mysqli_stmt_close($stmt);
+if (!$customer) {
+    http_response_code(404);
+    exit('Customer not found.');
+}
+
+function admin_customer_edit_escape($value): string
+{
+    return htmlspecialchars(is_scalar($value) ? (string) $value : '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
 ?>
-                <!-- /*!
-* Author Name: Matiur Rahaman.
-* GitHub link: https://github.com/matiur25580
-
-*/ -->
-
-                <head>
-                    <meta charset="utf-8">
-                    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-                    <meta name="viewport" content="width=device-width, initial-scale=1">
-                    <meta name="description" content="">
-                    <meta name="author" content="">
-                    <link rel="icon" type="image/png" sizes="16x16" href="images/favicon.png">
-                    <title>Update Users</title>
-                    <link href="css/lib/bootstrap/bootstrap.min.css" rel="stylesheet">
-                    <link href="css/helper.css" rel="stylesheet">
-                    <link href="css/style.css" rel="stylesheet">
-                </head>
-                <!-- /*!
-* Author Name: Matiur Rahaman.
-* GitHub link: https://github.com/matiur25580
-
-*/ -->
-
-                <body class="fix-header">
-                    <div class="preloader">
-                        <svg class="circular" viewBox="25 25 50 50">
-                            <circle class="path" cx="50" cy="50" r="20" fill="none" stroke-width="2" stroke-miterlimit="10" />
-                        </svg>
-                    </div>
-                    <div id="main-wrapper">
-
-                        <div class="header">
-                            <nav class="navbar top-navbar navbar-expand-md navbar-light">
-                                <div class="navbar-header">
-                                    <a class="navbar-brand" href="dashboard.php">
-
-                                        <span><img src="images/icn.png" alt="homepage" class="dark-logo" /></span>
-                                    </a>
-                                </div>
-                                <div class="navbar-collapse">
-
-                                    <ul class="navbar-nav mr-auto mt-md-0">
-
-                                    </ul>
-
-                                    <ul class="navbar-nav my-lg-0">
-
-                                        <!-- /*!
-* Author Name: Matiur Rahaman.
-* GitHub link: https://github.com/matiur25580
-
-*/ -->
-
-
-                                        <li class="nav-item dropdown">
-
-                                            <div class="dropdown-menu dropdown-menu-right mailbox animated zoomIn">
-                                                <ul>
-                                                    <li>
-                                                        <div class="drop-title">Notifications</div>
-                                                    </li>
-
-                                                    <li>
-                                                        <a class="nav-link text-center" href="javascript:void(0);"> <strong>Check all notifications</strong> <i class="fa fa-angle-right"></i> </a>
-                                                    </li>
-                                                </ul>
-                                            </div>
-                                        </li>
-
-                                        <li class="nav-item dropdown">
-                                            <a class="nav-link dropdown-toggle text-muted  " href="#" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"><img src="images/bookingSystem/user-icn.png" alt="user" class="profile-pic" /></a>
-                                            <div class="dropdown-menu dropdown-menu-right animated zoomIn">
-                                                <ul class="dropdown-user">
-                                                    <li><a href="logout.php"><i class="fa fa-power-off"></i> Logout</a></li>
-                                                </ul>
-                                            </div>
-                                        </li>
-                                    </ul>
-                                </div>
-                            </nav>
-                        </div>
-                        <!-- /*!
-* Author Name: Matiur Rahaman.
-* GitHub link: https://github.com/matiur25580
-
-*/ -->
-
-                        <div class="left-sidebar">
-
-                            <div class="scroll-sidebar">
-
-                                <nav class="sidebar-nav">
-                                    <ul id="sidebarnav">
-                                        <li class="nav-devider"></li>
-                                        <li class="nav-label">Home</li>
-                                        <li> <a href="dashboard.php"><i class="fa fa-tachometer"></i><span>Dashboard</span></a></li>
-                                        <li class="nav-label">Log</li>
-                                        <li> <a href="all_users.php"> <span><i class="fa fa-user f-s-20 "></i></span><span>Users</span></a></li>
-                                        <li> <a class="has-arrow  " href="#" aria-expanded="false"><i class="fa fa-archive f-s-20 color-warning"></i><span class="hide-menu">Restaurant</span></a>
-                                            <ul aria-expanded="false" class="collapse">
-                                                <li><a href="all_restaurant.php">All Restaurants</a></li>
-                                                <li><a href="add_category.php">Add Category</a></li>
-                                                <li><a href="add_restaurant.php">Add Restaurant</a></li>
-
-                                            </ul>
-                                        </li>
-                                        <li> <a class="has-arrow  " href="#" aria-expanded="false"><i class="fa fa-cutlery" aria-hidden="true"></i><span class="hide-menu">Menu</span></a>
-                                            <ul aria-expanded="false" class="collapse">
-                                                <li><a href="all_menu.php">All Menues</a></li>
-                                                <li><a href="add_menu.php">Add Menu</a></li>
-
-                                                <!-- /*!
-* Author Name: Matiur Rahaman.
-* GitHub link: https://github.com/matiur25580
-
-*/ -->
-
-                                            </ul>
-                                        </li>
-                                        <li> <a href="all_orders.php"><i class="fa fa-shopping-cart" aria-hidden="true"></i><span>Orders</span></a></li>
-
-
-                                    </ul>
-                                </nav>
-
-                            </div>
-
-                        </div>
-
-                        <div class="page-wrapper" style="height:1200px;">
-                            <div style="padding-top: 10px;">
-                                <marquee onMouseOver="this.stop()" onMouseOut="this.start()"> <a href="https://www.youtube.com/@codecampbdofficial">Code Camp BD</a> is the sole owner of this script. It is not suitable for personal use. And releasing it in demo version. Besides, it is being provided for free only from <a href="https://www.youtube.com/@codecampbdofficial">Code Camp BD</a>. For any of your problems contact us on <a href="https://www.youtube.com/@codecampbdofficial">Code Camp BD</a> facebook group / page or message <a href="https://www.facebook.com/dev.mhrony">MH RONY</a> on facebook. Thanks for staying with <a href="https://www.youtube.com/@codecampbdofficial">Code Camp BD</a>.</marquee>
-                            </div>
-
-                            <div class="row page-titles">
-                                <div class="col-md-5 align-self-center">
-                                    <h3 class="text-primary">Dashboard</h3>
-                                </div>
-
-                            </div>
-                            <!-- /*!
-* Author Name: Matiur Rahaman.
-* GitHub link: https://github.com/matiur25580
-
-*/ -->
-
-
-                            <div class="container-fluid">
-
-                                <div class="row">
-
-
-
-                                    <div class="container-fluid">
-
-
-
-                                        <?php  
-									        echo $error;
-									        echo $success; 
-											
-											
-											
-											?>
-
-                                        <!-- /*!
-* Author Name: Matiur Rahaman.
-* GitHub link: https://github.com/matiur25580
-
-*/ -->
-
-
-
-                                        <div class="col-lg-12">
-                                            <div class="card card-outline-primary">
-                                                <div class="card-header">
-                                                    <h4 class="m-b-0 text-white">Update Users</h4>
-                                                </div>
-                                                <div class="card-body">
-                                                    <?php $ssql ="select * from users where u_id='$_GET[user_upd]'";
-													$res=mysqli_query($db, $ssql); 
-													$newrow=mysqli_fetch_array($res);?>
-                                                    <form action='' method='post'>
-                                                        <div class="form-body">
-
-                                                            <hr>
-                                                            <div class="row p-t-20">
-                                                                <div class="col-md-6">
-                                                                    <div class="form-group">
-                                                                        <label class="control-label">Username</label>
-                                                                        <input type="text" name="uname" class="form-control" value="<?php  echo $newrow['username']; ?>" placeholder="username">
-                                                                    </div>
-                                                                </div>
-
-                                                                <div class="col-md-6">
-                                                                    <div class="form-group has-danger">
-                                                                        <label class="control-label">First-Name</label>
-                                                                        <input type="text" name="fname" class="form-control form-control-danger" value="<?php  echo $newrow['f_name'];  ?>" placeholder="jon">
-                                                                    </div>
-                                                                </div>
-
-                                                            </div>
-                                                            <!-- /*!
-* Author Name: Matiur Rahaman.
-* GitHub link: https://github.com/matiur25580
-
-*/ -->
-
-                                                            <div class="row p-t-20">
-                                                                <div class="col-md-6">
-                                                                    <div class="form-group">
-                                                                        <label class="control-label">Last-Name </label>
-                                                                        <input type="text" name="lname" class="form-control" placeholder="doe" value="<?php  echo $newrow['l_name']; ?>">
-                                                                    </div>
-                                                                </div>
-
-                                                                <div class="col-md-6">
-                                                                    <div class="form-group has-danger">
-                                                                        <label class="control-label">Email</label>
-                                                                        <input type="text" name="email" class="form-control form-control-danger" value="<?php  echo $newrow['email'];  ?>" placeholder="example@gmail.com">
-                                                                    </div>
-                                                                </div>
-
-                                                            </div>
-                                                            <!-- /*!
-* Author Name: Matiur Rahaman.
-* GitHub link: https://github.com/matiur25580
-
-*/ -->
-
-                                                            <div class="row">
-                                                                <div class="col-md-6">
-                                                                    <div class="form-group">
-                                                                        <label class="control-label">Password</label>
-                                                                        <input type="text" name="password" class="form-control form-control-danger" value="<?php  echo $newrow['password'];  ?>" placeholder="password">
-                                                                    </div>
-                                                                </div>
-
-                                                                <div class="col-md-6">
-                                                                    <div class="form-group">
-                                                                        <label class="control-label">Phone</label>
-                                                                        <input type="text" name="phone" class="form-control form-control-danger" value="<?php  echo $newrow['phone'];  ?>" placeholder="phone">
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-
-
-                                                            <!-- /*!
-* Author Name: Matiur Rahaman.
-* GitHub link: https://github.com/matiur25580
-
-*/ -->
-
-
-                                                        </div>
-                                                </div>
-                                                <div class="form-actions">
-                                                    <input type="submit" name="submit" class="btn btn-primary" value="Save">
-                                                    <a href="all_users.php" class="btn btn-inverse">Cancel</a>
-                                                </div>
-                                                </form>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <!-- /*!
-* Author Name: Matiur Rahaman.
-* GitHub link: https://github.com/matiur25580
-
-*/ -->
-
-
-
-
-
-                                    <!-- /*!
-* Author Name: Matiur Rahaman.
-* GitHub link: https://github.com/matiur25580
-
-*/ -->
-
-
-
-
-
-
-                                </div>
-
-                            </div>
-                            <!-- /*!
-* Author Name: Matiur Rahaman.
-* GitHub link: https://github.com/matiur25580
-
-*/ -->
-
-                            <?php include "include/footer.php" ?>
-
-                        </div>
-
-                    </div>
-
-                    <script src="js/lib/jquery/jquery.min.js"></script>
-                    <script src="js/lib/bootstrap/js/popper.min.js"></script>
-                    <script src="js/lib/bootstrap/js/bootstrap.min.js"></script>
-                    <script src="js/jquery.slimscroll.js"></script>
-                    <script src="js/sidebarmenu.js"></script>
-                    <script src="js/lib/sticky-kit-master/dist/sticky-kit.min.js"></script>
-                    <script src="js/custom.min.js"></script>
-
-                </body>
-
-                </html>
-                <!-- /*!
-* Author Name: Matiur Rahaman.
-* GitHub link: https://github.com/matiur25580
-
-*/ -->
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Edit Customer #<?= (int) $userId ?></title>
+    <link href="css/lib/bootstrap/bootstrap.min.css" rel="stylesheet">
+    <link href="css/helper.css" rel="stylesheet">
+    <link href="css/style.css" rel="stylesheet">
+</head>
+<body>
+<main class="container" style="padding:24px;max-width:760px;">
+    <h1>Edit Customer</h1>
+    <?php if ($updated): ?><div class="alert alert-success" role="status">Customer details updated.</div><?php endif; ?>
+    <?php if ($error !== ''): ?><div class="alert alert-danger" role="alert"><?= admin_customer_edit_escape($error) ?></div><?php endif; ?>
+    <form method="post" action="update_users.php?user_upd=<?= (int) $userId ?>">
+        <?= admin_csrf_input() ?>
+        <input type="hidden" name="user_id" value="<?= (int) $userId ?>">
+        <div class="form-group"><label for="uname">Username</label><input class="form-control" id="uname" name="uname" maxlength="50" required value="<?= admin_customer_edit_escape($_POST['uname'] ?? $customer['username']) ?>"></div>
+        <div class="form-group"><label for="fname">First name</label><input class="form-control" id="fname" name="fname" maxlength="100" required value="<?= admin_customer_edit_escape($_POST['fname'] ?? $customer['f_name']) ?>"></div>
+        <div class="form-group"><label for="lname">Last name</label><input class="form-control" id="lname" name="lname" maxlength="100" required value="<?= admin_customer_edit_escape($_POST['lname'] ?? $customer['l_name']) ?>"></div>
+        <div class="form-group"><label for="email">Email</label><input class="form-control" type="email" id="email" name="email" maxlength="222" required value="<?= admin_customer_edit_escape($_POST['email'] ?? $customer['email']) ?>"></div>
+        <div class="form-group"><label for="phone">Phone</label><input class="form-control" id="phone" name="phone" maxlength="20" required value="<?= admin_customer_edit_escape($_POST['phone'] ?? $customer['phone']) ?>"></div>
+        <div class="form-group"><label for="password">New password (optional)</label><input class="form-control" type="password" id="password" name="password" minlength="12" maxlength="4096" autocomplete="new-password"><small class="form-text text-muted">Leave blank to keep the current password. New passwords must contain at least 12 characters.</small></div>
+        <button type="submit" class="btn btn-primary">Save changes</button>
+        <a href="all_users.php" class="btn btn-secondary">Back to customers</a>
+    </form>
+</main>
+</body>
+</html>

@@ -7,7 +7,7 @@
                 <!DOCTYPE html>
                 <html lang="en">
                 <?php
-include("../connection/connect.php");
+require_once __DIR__ . '/../connection/connect.php';
 error_reporting(0);
 // auth_guard.php initializes the hardened admin session.
 
@@ -30,8 +30,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit'])) {
     $closing = trim((string) ($_POST['c_hr'] ?? ''));
     $days = trim((string) ($_POST['o_days'] ?? ''));
     $address = trim((string) ($_POST['address'] ?? ''));
-    if (!$categoryId || $title === '' || mb_strlen($title) > 150 || !filter_var($email, FILTER_VALIDATE_EMAIL) ||
-        $phone === '' || mb_strlen($phone) > 30 || !filter_var($url, FILTER_VALIDATE_URL) ||
+    $parsedUrl = filter_var($url, FILTER_VALIDATE_URL) ? parse_url($url) : false;
+    $urlScheme = is_array($parsedUrl) ? strtolower((string) ($parsedUrl['scheme'] ?? '')) : '';
+    if (!$categoryId || $title === '' || mb_strlen($title) > 150 ||
+        !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 222 ||
+        $phone === '' || mb_strlen($phone) > 30 || strlen($url) > 222 ||
+        !in_array($urlScheme, ['http', 'https'], true) ||
         $opening === '' || $closing === '' || $days === '' || $address === '' || mb_strlen($address) > 500) {
         $error = '<div class="alert alert-danger">Enter valid restaurant details.</div>';
     } else {
@@ -67,9 +71,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit'])) {
                 if (mysqli_stmt_execute($stmt)) {
                     $success = '<div class="alert alert-success">Restaurant updated successfully.</div>';
                 } else {
+                    $errorNumber = mysqli_stmt_errno($stmt);
                     if ($newImage !== null) @unlink(__DIR__ . '/Res_img/' . $newImage);
-                    error_log('Restaurant update failed: ' . mysqli_stmt_error($stmt));
-                    $error = '<div class="alert alert-danger">Unable to update the restaurant. Please try again.</div>';
+                    error_log('Restaurant update failed with database error ' . $errorNumber);
+                    $error = $errorNumber === 1452
+                        ? '<div class="alert alert-danger">The selected category no longer exists. Refresh the page and choose an available category.</div>'
+                        : '<div class="alert alert-danger">Unable to update the restaurant. Please try again.</div>';
                 }
                 mysqli_stmt_close($stmt);
             }
@@ -296,14 +303,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit'])) {
                                                         <div class="col-md-6">
                                                             <div class="form-group">
                                                                 <label class="control-label">Restaurant Name</label>
-                                                                <input type="text" name="res_name" value="<?php echo $row['title'];  ?>" class="form-control" placeholder="John doe">
+                                                                <input type="text" name="res_name" value="<?php echo htmlspecialchars((string) $row['title'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>" class="form-control" placeholder="John doe">
                                                             </div>
                                                         </div>
 
                                                         <div class="col-md-6">
                                                             <div class="form-group has-danger">
                                                                 <label class="control-label">Bussiness E-mail</label>
-                                                                <input type="text" name="email" value="<?php echo $row['email'];  ?>" class="form-control form-control-danger" placeholder="example@gmail.com">
+                                                                <input type="text" name="email" value="<?php echo htmlspecialchars((string) $row['email'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>" class="form-control form-control-danger" placeholder="example@gmail.com">
                                                             </div>
                                                         </div>
 
@@ -313,14 +320,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit'])) {
                                                         <div class="col-md-6">
                                                             <div class="form-group">
                                                                 <label class="control-label">Phone </label>
-                                                                <input type="text" name="phone" class="form-control" value="<?php echo $row['phone'];  ?>" placeholder="1-(555)-555-5555">
+                                                                <input type="text" name="phone" class="form-control" value="<?php echo htmlspecialchars((string) $row['phone'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>" placeholder="1-(555)-555-5555">
                                                             </div>
                                                         </div>
 
                                                         <div class="col-md-6">
                                                             <div class="form-group has-danger">
                                                                 <label class="control-label">website URL</label>
-                                                                <input type="text" name="url" class="form-control form-control-danger" value="<?php echo $row['url'];  ?>" placeholder="http://example.com">
+                                                                <input type="text" name="url" class="form-control form-control-danger" value="<?php echo htmlspecialchars((string) $row['url'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>" placeholder="http://example.com">
                                                             </div>
                                                         </div>
 
@@ -405,7 +412,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit'])) {
 													$res=mysqli_query($db, $ssql); 
 													while($rows=mysqli_fetch_array($res))  
 													{
-                                                       echo' <option value="'.$rows['c_id'].'">'.$rows['c_name'].'</option>';;
+                                                       echo '<option value="' . (int) $rows['c_id'] . '">' . htmlspecialchars((string) $rows['c_name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</option>';
 													}  
                                                  
 													?>
@@ -430,7 +437,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit'])) {
                                                         <div class="col-md-12 ">
                                                             <div class="form-group">
 
-                                                                <textarea name="address" type="text" style="height:100px;" class="form-control"> <?php echo $row['address']; ?> </textarea>
+                                                                <textarea name="address" type="text" style="height:100px;" class="form-control"> <?php echo htmlspecialchars((string) $row['address'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?> </textarea>
                                                             </div>
                                                         </div>
                                                     </div>
