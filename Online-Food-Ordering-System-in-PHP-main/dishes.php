@@ -241,7 +241,7 @@ $item_total += ($item["price"]*$item["quantity"]);
                                 <div class="row">
                                     <div class="col-xs-12 col-sm-12 col-lg-8">
                                         <form method="post" action='dishes.php?res_id=<?php echo (int) $restaurantId; ?>&action=add&id=<?php echo (int) $product['d_id']; ?>'>
-                                            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['cart_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
+                                            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($cartCsrfToken, ENT_QUOTES, 'UTF-8'); ?>">
                                             <div class="rest-logo pull-left">
                                                 <a class="restaurant-logo pull-left" href="#"><?php echo '<img src="'.app_html_escape(app_local_image_url('admin/Res_img/dishes', $product['img'])).'" alt="Food logo">'; ?></a>
                                             </div>
