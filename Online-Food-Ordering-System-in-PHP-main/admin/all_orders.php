@@ -208,6 +208,7 @@ if (!$orderQuery) {
     $statusLabels = [
         '' => 'Dispatch',
         'NULL' => 'Dispatch',
+        'null' => 'Dispatch',
         'pending' => 'Pending',
         'in process' => 'On the way',
         'closed' => 'Delivered',
