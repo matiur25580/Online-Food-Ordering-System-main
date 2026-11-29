@@ -40,6 +40,33 @@ if (!$order) {
     exit('Order not found.');
 }
 
+$remarkStmt = mysqli_prepare(
+    $db,
+    'SELECT status, remark, remarkDate FROM remark WHERE frm_id = ? ORDER BY remarkDate DESC, id DESC'
+);
+$remarks = [];
+$remarksLoadFailed = false;
+if (!$remarkStmt) {
+    error_log('Admin order remark history prepare failed: ' . mysqli_error($db));
+    $remarksLoadFailed = true;
+} else {
+    mysqli_stmt_bind_param($remarkStmt, 'i', $orderId);
+    if (!mysqli_stmt_execute($remarkStmt)) {
+        error_log('Admin order remark history query failed: ' . mysqli_stmt_error($remarkStmt));
+        $remarksLoadFailed = true;
+    } else {
+        $remarkResult = mysqli_stmt_get_result($remarkStmt);
+        if ($remarkResult) {
+            while ($remarkRow = mysqli_fetch_assoc($remarkResult)) {
+                $remarks[] = $remarkRow;
+            }
+        } else {
+            $remarksLoadFailed = true;
+        }
+    }
+    mysqli_stmt_close($remarkStmt);
+}
+
 function order_escape($value): string
 {
     return htmlspecialchars((string) ($value ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -83,6 +110,25 @@ $statusLabel = $statusLabels[$status] ?? 'Unknown';
                         <tr><th>Status</th><td><?= order_escape($statusLabel) ?></td></tr>
                     </tbody>
                 </table>
+                <h3>Order update history</h3>
+                <?php if ($remarksLoadFailed): ?>
+                    <div class="alert alert-warning" role="alert">Order update history is temporarily unavailable.</div>
+                <?php elseif ($remarks === []): ?>
+                    <p>No status updates have been recorded for this order.</p>
+                <?php else: ?>
+                    <table class="table table-striped table-bordered">
+                        <thead><tr><th>Date</th><th>Status</th><th>Message</th></tr></thead>
+                        <tbody>
+                        <?php foreach ($remarks as $entry): ?>
+                            <tr>
+                                <td><?= order_escape($entry['remarkDate']) ?></td>
+                                <td><?= order_escape($statusLabels[(string) $entry['status']] ?? 'Unknown') ?></td>
+                                <td><?= nl2br(order_escape($entry['remark'])) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                <?php endif; ?>
                 <div class="d-flex flex-wrap" style="gap: 8px;">
                     <a class="btn btn-primary" href="order_update.php?form_id=<?= (int) $order['o_id'] ?>">Update Order Status</a>
                     <a class="btn btn-info" href="userprofile.php?newform_id=<?= (int) $order['o_id'] ?>">View Customer Details</a>

@@ -42,6 +42,34 @@ if (!$stmt) {
     mysqli_stmt_close($stmt);
 }
 
+$orderRemarks = [];
+if (!$orderLoadFailed && $orders !== []) {
+    $remarkQuery = mysqli_prepare(
+        $db,
+        'SELECT r.frm_id, r.status, r.remark, r.remarkDate
+         FROM remark AS r
+         INNER JOIN users_orders AS o ON o.o_id = r.frm_id
+         WHERE o.u_id = ?
+         ORDER BY r.remarkDate DESC, r.id DESC'
+    );
+    if (!$remarkQuery) {
+        error_log('Unable to prepare customer order update history query: ' . mysqli_error($db));
+    } else {
+        mysqli_stmt_bind_param($remarkQuery, 'i', $userId);
+        if (mysqli_stmt_execute($remarkQuery)) {
+            $remarkResult = mysqli_stmt_get_result($remarkQuery);
+            if ($remarkResult) {
+                while ($remark = mysqli_fetch_assoc($remarkResult)) {
+                    $orderRemarks[(int) $remark['frm_id']][] = $remark;
+                }
+            }
+        } else {
+            error_log('Customer order update history query failed: ' . mysqli_stmt_error($remarkQuery));
+        }
+        mysqli_stmt_close($remarkQuery);
+    }
+}
+
 function customer_order_status(?string $status): array
 {
     $value = strtolower(trim((string) $status));
@@ -103,7 +131,7 @@ function customer_order_status(?string $status): array
             <?php else: ?>
                 <div class="table-responsive">
                     <table class="table table-bordered table-hover">
-                        <thead><tr><th>Item</th><th>Quantity</th><th>Price</th><th>Status</th><th>Date</th><th>Action</th></tr></thead>
+                        <thead><tr><th>Item</th><th>Quantity</th><th>Price</th><th>Status</th><th>Date</th><th>Order updates</th><th>Action</th></tr></thead>
                         <tbody>
                         <?php foreach ($orders as $order): ?>
                             <?php [$statusLabel, $statusStyle, $canCancel] = customer_order_status(isset($order['status']) ? (string) $order['status'] : null); ?>
@@ -113,6 +141,27 @@ function customer_order_status(?string $status): array
                                 <td>$<?php echo htmlspecialchars(number_format((float) $order['price'], 2, '.', ''), ENT_QUOTES, 'UTF-8'); ?></td>
                                 <td><span class="label label-<?php echo htmlspecialchars($statusStyle, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($statusLabel, ENT_QUOTES, 'UTF-8'); ?></span></td>
                                 <td><?php echo htmlspecialchars((string) $order['date'], ENT_QUOTES, 'UTF-8'); ?></td>
+                                <td>
+                                    <?php
+                                    $history = $orderRemarks[(int) $order['o_id']] ?? [];
+                                    if ($history !== []):
+                                    ?>
+                                        <details>
+                                            <summary>View updates (<?= count($history) ?>)</summary>
+                                            <ul class="list-unstyled">
+                                                <?php foreach ($history as $entry): ?>
+                                                    <li class="m-t-10">
+                                                        <strong><?= htmlspecialchars((string) ($entry['status'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></strong>
+                                                        <small class="text-muted"><?= htmlspecialchars((string) ($entry['remarkDate'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></small>
+                                                        <div><?= nl2br(htmlspecialchars((string) ($entry['remark'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')) ?></div>
+                                                    </li>
+                                                <?php endforeach; ?>
+                                            </ul>
+                                        </details>
+                                    <?php else: ?>
+                                        <span class="text-muted">No updates yet</span>
+                                    <?php endif; ?>
+                                </td>
                                 <td>
                                     <?php if ($canCancel): ?>
                                         <form action="delete_orders.php" method="post" onsubmit="return confirm('Are you sure you want to cancel this order?');">
