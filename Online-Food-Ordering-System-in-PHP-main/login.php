@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/connection/session.php';
 require_once __DIR__ . '/connection/connect.php';
+require_once __DIR__ . '/connection/rate_limit.php';
 $loginMessage = '';
 $success = (($_GET['registered'] ?? '') === '1')
     ? 'Your account was created successfully. Please log in.'
@@ -17,6 +18,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             $loginMessage = 'Invalid username or password.';
         }
     } else {
+        app_require_auth_rate_limit($db, 'customer-login', $username, 10, 900);
         $stmt = mysqli_prepare($db, 'SELECT u_id, password, status FROM users WHERE username = ? LIMIT 1');
         $row = null;
         if ($stmt) {
