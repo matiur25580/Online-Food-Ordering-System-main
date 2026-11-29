@@ -228,9 +228,6 @@ if (!$orderQuery) {
         echo '<td><span class="label label-' . $style . '">' . admin_html_escape($label) . '</span></td>';
         echo '<td>' . admin_html_escape($order['date']) . '</td>';
         echo '<td>';
-        echo '<form method="post" action="delete_orders.php" onsubmit="return confirm(\'Delete this order?\');" style="display:inline">';
-        echo '<input type="hidden" name="order_del" value="' . $orderId . '">' . admin_csrf_input();
-        echo '<button type="submit" class="btn btn-danger btn-xs" aria-label="Delete order"><i class="fa fa-trash-o"></i></button></form> ';
         echo '<a href="view_order.php?user_upd=' . $orderId . '" class="btn btn-info btn-xs" aria-label="View order">View</a>';
         echo '</td></tr>';
     }
