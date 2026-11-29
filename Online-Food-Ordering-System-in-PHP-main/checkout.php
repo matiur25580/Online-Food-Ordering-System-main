@@ -207,18 +207,19 @@ function checkout_money(int $cents): string
             <?php elseif ($cartRows !== []): ?>
                 <div class="table-responsive">
                     <table class="table table-bordered">
-                        <thead><tr><th>Item</th><th>Quantity</th><th>Unit price</th><th>Subtotal</th></tr></thead>
+                        <thead><tr><th>Item</th><th>Restaurant</th><th>Quantity</th><th>Unit price</th><th>Subtotal</th></tr></thead>
                         <tbody>
                         <?php foreach ($cartRows as $row): ?>
                             <tr>
                                 <td><?php echo htmlspecialchars($row['title'], ENT_QUOTES, 'UTF-8'); ?></td>
+                                <td><?php echo htmlspecialchars($row['restaurant_title'], ENT_QUOTES, 'UTF-8'); ?></td>
                                 <td><?php echo (int) $row['quantity']; ?></td>
                                 <td>$<?php echo checkout_money($row['unit_cents']); ?></td>
                                 <td>$<?php echo checkout_money($row['line_cents']); ?></td>
                             </tr>
                         <?php endforeach; ?>
                         </tbody>
-                        <tfoot><tr><th colspan="3">Total</th><th>$<?php echo checkout_money($totalCents); ?></th></tr></tfoot>
+                        <tfoot><tr><th colspan="4">Total</th><th>$<?php echo checkout_money($totalCents); ?></th></tr></tfoot>
                     </table>
                 </div>
                 <form action="checkout.php" method="post">
