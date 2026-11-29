@@ -415,6 +415,17 @@ $utf8TableCountResult = mysqli_query($legacyDb, "SELECT COUNT(*) AS total FROM i
 $utf8TableCountRow = $utf8TableCountResult ? mysqli_fetch_assoc($utf8TableCountResult) : null;
 assert_true((int) ($utf8TableCountRow['total'] ?? 0) === 7, 'Existing-database migration did not convert all seven application tables to utf8mb4.');
 
+// Uploaded image directories must deny direct requests for executable script types.
+foreach ([
+    '/Online-Food-Ordering-System-in-PHP-main/admin/Res_img/.htaccess',
+    '/Online-Food-Ordering-System-in-PHP-main/admin/Res_img/dishes/.htaccess',
+] as $uploadRulesPath) {
+    $uploadRules = file_get_contents($root . $uploadRulesPath);
+    assert_true(is_string($uploadRules), 'Missing upload-directory server rules: ' . $uploadRulesPath);
+    assert_true(str_contains($uploadRules, 'Require all denied'), 'Upload-directory rules must deny script requests: ' . $uploadRulesPath);
+    assert_true((bool) preg_match('/<FilesMatch[^>]*php/i', $uploadRules), 'Upload-directory rules must cover PHP script extensions: ' . $uploadRulesPath);
+}
+
 mysqli_close($legacyDb);
 mysqli_close($db);
 fwrite(STDOUT, "Database schema, uniqueness, foreign-key and initial-admin bootstrap checks passed.\n");
