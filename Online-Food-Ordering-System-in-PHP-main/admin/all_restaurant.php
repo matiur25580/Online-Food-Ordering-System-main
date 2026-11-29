@@ -212,51 +212,42 @@ error_reporting(0);
 */ -->
 
                                                             <?php
-												$sql="SELECT * FROM restaurant order by rs_id desc";
-												$query=mysqli_query($db,$sql);
-												
-													if(!mysqli_num_rows($query) > 0 )
-														{
-															echo '<td colspan="11"><center>No Restaurants</center></td>';
-														}
-													else
-														{				
-																	while($rows=mysqli_fetch_array($query))
-																		{
-																					
-																				$mql="SELECT * FROM res_category where c_id='".$rows['c_id']."'";
-																					$res=mysqli_query($db,$mql);
-																					$row=mysqli_fetch_array($res);
-																				
-																					echo ' <tr><td>'.$row['c_name'].'</td>
-																								<td>'.$rows['title'].'</td>
-																								<td>'.$rows['email'].'</td>
-																								<td>'.$rows['phone'].'</td>
-																								<td>'.$rows['url'].'</td>
-																								
-																								
-																								<td>'.$rows['o_hr'].'</td>
-																								<td>'.$rows['c_hr'].'</td>
-																								<td>'.$rows['o_days'].'</td>
-																								
-																								<td>'.$rows['address'].'</td>
-																								
-																								<td><div class="col-md-3 col-lg-8 m-b-10">
-																								<center><img src="Res_img/'.$rows['image'].'" class="img-responsive radius"  style="min-width:150px;min-height:100px;"/></center>
-																								</div></td>
-																								
-																								<td>'.$rows['date'].'</td>
-																									 <td><form method="post" action="delete_restaurant.php" onsubmit="return confirm(\'Delete this restaurant?\');" style="display:inline"><input type="hidden" name="res_del" value="'.$rows['rs_id'].'">'.admin_csrf_input().'<button type="submit" class="btn btn-danger btn-flat btn-addon btn-xs m-b-10" aria-label="Delete restaurant"><i class="fa fa-trash-o" style="font-size:16px"></i></button></form> 
-																									 <a href="update_restaurant.php?res_upd='.$rows['rs_id'].'" class="btn btn-info btn-flat btn-addon btn-sm m-b-10 m-l-5"><i class="fa fa-edit"></i></a>
-																									</td></tr>';
-																					 
-																						
-																						
-																		}	
-														}
-												
-											
-											?>
+$restaurantQuery = mysqli_query(
+    $db,
+    'SELECT r.*, c.c_name AS category_name
+     FROM restaurant AS r
+     INNER JOIN res_category AS c ON c.c_id = r.c_id
+     ORDER BY r.rs_id DESC'
+);
+if (!$restaurantQuery) {
+    error_log('Admin restaurant list query failed: ' . mysqli_error($db));
+    echo '<tr><td colspan="12">Unable to load restaurants right now.</td></tr>';
+} elseif (mysqli_num_rows($restaurantQuery) === 0) {
+    echo '<tr><td colspan="12"><center>No restaurants found.</center></td></tr>';
+} else {
+    while ($restaurant = mysqli_fetch_assoc($restaurantQuery)) {
+        $restaurantId = (int) $restaurant['rs_id'];
+        $imageName = admin_html_escape(basename((string) $restaurant['image']));
+        echo '<tr>';
+        echo '<td>' . admin_html_escape($restaurant['category_name']) . '</td>';
+        echo '<td>' . admin_html_escape($restaurant['title']) . '</td>';
+        echo '<td>' . admin_html_escape($restaurant['email']) . '</td>';
+        echo '<td>' . admin_html_escape($restaurant['phone']) . '</td>';
+        echo '<td>' . admin_html_escape($restaurant['url']) . '</td>';
+        echo '<td>' . admin_html_escape($restaurant['o_hr']) . '</td>';
+        echo '<td>' . admin_html_escape($restaurant['c_hr']) . '</td>';
+        echo '<td>' . admin_html_escape($restaurant['o_days']) . '</td>';
+        echo '<td>' . nl2br(admin_html_escape($restaurant['address'])) . '</td>';
+        echo '<td><div class="col-md-3 col-lg-8 m-b-10"><center><img src="Res_img/' . $imageName . '" alt="" class="img-responsive radius" style="min-width:150px;min-height:100px;"></center></div></td>';
+        echo '<td>' . admin_html_escape($restaurant['date']) . '</td>';
+        echo '<td><form method="post" action="delete_restaurant.php" onsubmit="return confirm(\'Delete this restaurant?\');" style="display:inline">';
+        echo '<input type="hidden" name="res_del" value="' . $restaurantId . '">' . admin_csrf_input();
+        echo '<button type="submit" class="btn btn-danger btn-flat btn-addon btn-xs m-b-10" aria-label="Delete restaurant"><i class="fa fa-trash-o" style="font-size:16px"></i></button></form> ';
+        echo '<a href="update_restaurant.php?res_upd=' . $restaurantId . '" class="btn btn-info btn-flat btn-addon btn-sm m-b-10 m-l-5">Edit</a>';
+        echo '</td></tr>';
+    }
+}
+?>
 
 
 
