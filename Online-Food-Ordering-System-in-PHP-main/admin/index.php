@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../connection/session.php';
 require_once __DIR__ . '/../connection/connect.php';
+require_once __DIR__ . '/../connection/rate_limit.php';
 
 $existingAdminId = $_SESSION['adm_id'] ?? null;
 if ((is_int($existingAdminId) || (is_string($existingAdminId) && ctype_digit($existingAdminId))) && (int) $existingAdminId > 0) {
@@ -33,6 +34,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $username === '' || strlen($username) > 100 || $password === '' || strlen($password) > 4096) {
         $loginMessage = 'Invalid username or password.';
     } else {
+        app_require_auth_rate_limit($db, 'admin-login', $username, 10, 900);
         $stmt = mysqli_prepare($db, 'SELECT adm_id, password FROM admin WHERE username = ? LIMIT 1');
         $row = null;
         if ($stmt) {
