@@ -7,9 +7,7 @@
                 <!DOCTYPE html>
                 <html lang="en">
                 <?php
-include("../connection/connect.php");
-error_reporting(0);
-session_start();
+require_once __DIR__ . "/../connection/connect.php";
 
 ?>
                 <!-- /*!
@@ -193,79 +191,51 @@ session_start();
                                                             </tr>
                                                         </thead>
                                                         <tbody>
-
-
-                                                            <?php
-												$sql="SELECT users.*, users_orders.* FROM users INNER JOIN users_orders ON users.u_id=users_orders.u_id ";
-												$query=mysqli_query($db,$sql);
-												
-													if(!mysqli_num_rows($query) > 0 )
-														{
-															echo '<td colspan="8"><center>No Orders</center></td>';
-														}
-													else
-														{				
-																	while($rows=mysqli_fetch_array($query))
-																		{
-																																							
-																				?>
-                                                            <?php
-																					echo ' <tr>
-																					           <td>'.$rows['username'].'</td>
-																								<td>'.$rows['title'].'</td>
-																								<td>'.$rows['quantity'].'</td>
-																								<td>$'.$rows['price'].'</td>
-																								<td>'.$rows['address'].'</td>';
-																								?>
-                                                            <?php 
-																			$status=$rows['status'];
-																			if($status=="" or $status=="NULL")
-																			{
-																			?>
-                                                            <td> <button type="button" class="btn btn-info"><span class="fa fa-bars" aria-hidden="true"></span> Dispatch</button></td>
-                                                            <?php 
-																			  }
-																			   if($status=="in process")
-																			 { ?>
-                                                            <td> <button type="button" class="btn btn-warning"><span class="fa fa-cog fa-spin" aria-hidden="true"></span> On The Way!</button></td>
-                                                            <?php
-																				}
-																			if($status=="closed")
-																				{
-																			?>
-                                                            <td> <button type="button" class="btn btn-primary"><span class="fa fa-check-circle" aria-hidden="true"></span> Delivered</button></td>
-                                                            <?php 
-																			} 
-																			?>
-                                                            <?php
-																			if($status=="rejected")
-																				{
-																			?>
-                                                            <td> <button type="button" class="btn btn-danger"> <i class="fa fa-close"></i> Cancelled</button></td>
-                                                            <?php 
-																			} 
-																			?>
-                                                            <?php																									
-																							echo '	<td>'.$rows['date'].'</td>';
-																							?>
-                                                            <td>
-                                                                <form method="post" action="delete_orders.php" onsubmit="return confirm('Delete this order?');" style="display:inline"><input type="hidden" name="order_del" value="<?php echo (int) $rows['o_id']; ?>"><?php echo admin_csrf_input(); ?><button type="submit" class="btn btn-danger btn-flat btn-addon btn-xs m-b-10" aria-label="Delete order"><i class="fa fa-trash-o" style="font-size:16px"></i></button></form>
-                                                                <?php
-																								echo '<a href="view_order.php?user_upd='.$rows['o_id'].'" " class="btn btn-info btn-flat btn-addon btn-sm m-b-10 m-l-5"><i class="fa fa-edit"></i></a>
-																									</td>
-																									</tr>';
-																					 
-																						
-																						
-																		}	
-														}
-												
-											
-											?>
-
-
-
-                                                        </tbody>
+<?php
+$orderQuery = mysqli_query(
+    $db,
+    'SELECT o.o_id, o.title, o.quantity, o.price, o.address, o.status, o.date, u.username
+     FROM users_orders AS o
+     INNER JOIN users AS u ON u.u_id = o.u_id
+     ORDER BY o.o_id DESC'
+);
+if (!$orderQuery) {
+    error_log('Admin order list query failed: ' . mysqli_error($db));
+    echo '<tr><td colspan="8">Unable to load orders right now.</td></tr>';
+} elseif (mysqli_num_rows($orderQuery) === 0) {
+    echo '<tr><td colspan="8"><center>No orders found.</center></td></tr>';
+} else {
+    $statusLabels = [
+        '' => 'Dispatch',
+        'NULL' => 'Dispatch',
+        'pending' => 'Pending',
+        'in process' => 'On the way',
+        'closed' => 'Delivered',
+        'rejected' => 'Cancelled',
+    ];
+    while ($order = mysqli_fetch_assoc($orderQuery)) {
+        $orderId = (int) $order['o_id'];
+        $status = strtolower(trim((string) ($order['status'] ?? '')));
+        $label = $statusLabels[$status] ?? 'Unknown';
+        $style = $status === 'closed' ? 'primary' : (($status === 'rejected') ? 'danger' : (($status === 'in process') ? 'warning' : 'info'));
+        echo '<tr>';
+        echo '<td>' . admin_html_escape($order['username']) . '</td>';
+        echo '<td>' . admin_html_escape($order['title']) . '</td>';
+        echo '<td>' . (int) $order['quantity'] . '</td>';
+        echo '<td>$' . admin_html_escape(number_format((float) $order['price'], 2, '.', '')) . '</td>';
+        echo '<td>' . nl2br(admin_html_escape($order['address'])) . '</td>';
+        echo '<td><span class="label label-' . $style . '">' . admin_html_escape($label) . '</span></td>';
+        echo '<td>' . admin_html_escape($order['date']) . '</td>';
+        echo '<td>';
+        echo '<form method="post" action="delete_orders.php" onsubmit="return confirm(\'Delete this order?\');" style="display:inline">';
+        echo '<input type="hidden" name="order_del" value="' . $orderId . '">' . admin_csrf_input();
+        echo '<button type="submit" class="btn btn-danger btn-xs" aria-label="Delete order"><i class="fa fa-trash-o"></i></button></form> ';
+        echo '<a href="view_order.php?user_upd=' . $orderId . '" class="btn btn-info btn-xs" aria-label="View order">View</a>';
+        echo '</td></tr>';
+    }
+}
+?>
+</tbody>
                                                     </table>
                                                 </div>
                                             </div>
