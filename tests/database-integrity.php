@@ -27,6 +27,7 @@ assert_true(mysqli_set_charset($db, 'utf8mb4'), 'Unable to set the test database
 $root = dirname(__DIR__);
 require_once $root . '/Online-Food-Ordering-System-in-PHP-main/connection/cart.php';
 require_once $root . '/Online-Food-Ordering-System-in-PHP-main/connection/checkout.php';
+require_once $root . '/Online-Food-Ordering-System-in-PHP-main/connection/rate_limit.php';
 
 // A cart is bound to one restaurant; legacy ambiguous carts require clearing.
 $cartState = [];
@@ -55,6 +56,37 @@ do {
     }
     assert_true(mysqli_next_result($db), 'SQL seed import failed: ' . mysqli_error($db));
 } while (true);
+
+// Authentication throttling is persistent, bounded, windowed and privacy-preserving.
+$rateLimitNow = new DateTimeImmutable('2026-11-29 12:00:00', new DateTimeZone('UTC'));
+$rateLimitIdentifier = 'ci-rate-limit-' . bin2hex(random_bytes(8));
+for ($attempt = 1; $attempt <= 3; $attempt++) {
+    assert_true(
+        app_rate_limit($db, 'ci-login', $rateLimitIdentifier, 3, 900, $rateLimitNow),
+        'The configured number of authentication attempts should be allowed.'
+    );
+}
+assert_true(
+    !app_rate_limit($db, 'ci-login', $rateLimitIdentifier, 3, 900, $rateLimitNow),
+    'Authentication attempts beyond the configured limit must be rejected.'
+);
+assert_true(
+    app_rate_limit($db, 'ci-login', $rateLimitIdentifier, 3, 900, $rateLimitNow->modify('+901 seconds')),
+    'A new authentication window should reset the attempt counter.'
+);
+$rateLimitHash = hash('sha256', 'ci-login' . "\0" . strtolower(trim($rateLimitIdentifier)));
+$rateLimitLookup = mysqli_prepare($db, 'SELECT identifier_hash FROM auth_rate_limits WHERE scope = ? AND identifier_hash = ? LIMIT 1');
+$rateLimitScope = 'ci-login';
+mysqli_stmt_bind_param($rateLimitLookup, 'ss', $rateLimitScope, $rateLimitHash);
+assert_true(mysqli_stmt_execute($rateLimitLookup), 'Unable to verify hashed authentication rate-limit identifiers.');
+mysqli_stmt_bind_result($rateLimitLookup, $storedRateLimitHash);
+assert_true(mysqli_stmt_fetch($rateLimitLookup), 'The authentication rate-limit record was not persisted.');
+assert_true($storedRateLimitHash === $rateLimitHash, 'Authentication rate-limit identifiers must be stored as hashes.');
+mysqli_stmt_close($rateLimitLookup);
+$rateLimitCleanup = mysqli_prepare($db, 'DELETE FROM auth_rate_limits WHERE scope = ? AND identifier_hash = ?');
+mysqli_stmt_bind_param($rateLimitCleanup, 'ss', $rateLimitScope, $rateLimitHash);
+assert_true(mysqli_stmt_execute($rateLimitCleanup), 'Unable to clean up authentication rate-limit test data.');
+mysqli_stmt_close($rateLimitCleanup);
 
 $count = mysqli_query($db, 'SELECT COUNT(*) AS total FROM admin');
 $countRow = $count ? mysqli_fetch_assoc($count) : null;
@@ -414,6 +446,7 @@ do {
 foreach ([
     '/Online-Food-Ordering-System-in-PHP-main/DATABASE FILE/migrations/001_admin_username_unique.sql',
     '/Online-Food-Ordering-System-in-PHP-main/DATABASE FILE/migrations/002_relational_integrity.sql',
+    '/Online-Food-Ordering-System-in-PHP-main/DATABASE FILE/migrations/003_auth_rate_limits.sql',
 ] as $migrationRelativePath) {
     $migrationSql = file_get_contents($root . $migrationRelativePath);
     assert_true(is_string($migrationSql), 'Unable to read migration ' . $migrationRelativePath);
