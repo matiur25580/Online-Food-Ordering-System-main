@@ -415,6 +415,11 @@ $utf8TableCountResult = mysqli_query($legacyDb, "SELECT COUNT(*) AS total FROM i
 $utf8TableCountRow = $utf8TableCountResult ? mysqli_fetch_assoc($utf8TableCountResult) : null;
 assert_true((int) ($utf8TableCountRow['total'] ?? 0) === 7, 'Existing-database migration did not convert all seven application tables to utf8mb4.');
 
+// Checkout must lock each selected InnoDB dish row until the order transaction commits.
+$checkoutSource = file_get_contents($root . '/Online-Food-Ordering-System-in-PHP-main/checkout.php');
+assert_true(is_string($checkoutSource), 'Unable to read checkout implementation.');
+assert_true(substr_count($checkoutSource, 'LIMIT 1 FOR UPDATE') === 1, 'Checkout must lock the selected dish row while validating and inserting its order.');
+
 // Uploaded image directories must deny direct requests for executable script types.
 foreach ([
     '/Online-Food-Ordering-System-in-PHP-main/admin/Res_img/.htaccess',
