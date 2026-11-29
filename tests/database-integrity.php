@@ -31,9 +31,9 @@ require_once $root . '/Online-Food-Ordering-System-in-PHP-main/connection/rate_l
 $customerLoginSource = file_get_contents($root . '/Online-Food-Ordering-System-in-PHP-main/login.php');
 $adminLoginSource = file_get_contents($root . '/Online-Food-Ordering-System-in-PHP-main/admin/index.php');
 $registrationSource = file_get_contents($root . '/Online-Food-Ordering-System-in-PHP-main/registration.php');
-assert_true(is_string($customerLoginSource) && str_contains($customerLoginSource, "app_require_auth_rate_limit($db, 'customer-login'"), 'Customer login must use the shared rate limiter.');
-assert_true(is_string($adminLoginSource) && str_contains($adminLoginSource, "app_require_auth_rate_limit($db, 'admin-login'"), 'Admin login must use the shared rate limiter.');
-assert_true(is_string($registrationSource) && str_contains($registrationSource, "app_require_auth_rate_limit($db, 'customer-registration'"), 'Customer registration must use the shared rate limiter.');
+assert_true(is_string($customerLoginSource) && str_contains($customerLoginSource, "app_require_auth_rate_limit(\$db, 'customer-login'"), 'Customer login must use the shared rate limiter.');
+assert_true(is_string($adminLoginSource) && str_contains($adminLoginSource, "app_require_auth_rate_limit(\$db, 'admin-login'"), 'Admin login must use the shared rate limiter.');
+assert_true(is_string($registrationSource) && str_contains($registrationSource, "app_require_auth_rate_limit(\$db, 'customer-registration'"), 'Customer registration must use the shared rate limiter.');
 
 $adminMutationFiles = [
     'admin/delete_orders.php', 'admin/delete_menu.php', 'admin/delete_users.php',
