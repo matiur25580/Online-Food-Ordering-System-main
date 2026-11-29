@@ -148,7 +148,9 @@ foreach (($_SESSION["cart_item"] ?? []) as $item)
 ?>
 
                                 <div class="title-row">
-                                    <?php echo htmlspecialchars((string) $item["title"], ENT_QUOTES, "UTF-8"); ?><form method="post" action="dishes.php?res_id=<?php echo (int) $restaurantId; ?>&action=remove&id=<?php echo (int) $item["d_id"]; ?>" class="d-inline">
+                                    <?php echo htmlspecialchars((string) $item["title"], ENT_QUOTES, "UTF-8"); ?>
+                                    <small class="text-muted">From <?php echo app_html_escape($item['restaurant_title'] ?? 'Restaurant'); ?></small>
+                                    <form method="post" action="dishes.php?res_id=<?php echo (int) $restaurantId; ?>&action=remove&id=<?php echo (int) $item["d_id"]; ?>" class="d-inline">
                                         <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($cartCsrfToken, ENT_QUOTES, 'UTF-8'); ?>">
                                         <button type="submit" class="btn btn-link p-0" aria-label="Remove item"><i class="fa fa-trash pull-right"></i></button>
                                     </form>
