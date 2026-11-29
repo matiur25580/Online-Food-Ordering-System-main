@@ -6,6 +6,11 @@ if (!defined('APP_DISHES_CART_CONTEXT') || !isset($db) || !($db instanceof mysql
     exit('Not found.');
 }
 
+// The controller is included on every menu page request; no action means render normally.
+if (!array_key_exists('action', $_GET)) {
+    return;
+}
+
 $action = $_GET['action'] ?? '';
 $allowedActions = ['add', 'remove', 'empty', 'check'];
 if (!is_string($action) || !in_array($action, $allowedActions, true)) {
