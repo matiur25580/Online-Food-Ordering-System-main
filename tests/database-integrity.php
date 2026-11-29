@@ -430,6 +430,13 @@ ALTER TABLE `remark`
   ON UPDATE CASCADE ON DELETE RESTRICT;
 
 ";
+$legacySql = preg_replace(
+    '/-- Persistent, privacy-preserving authentication rate-limit buckets\.\s*CREATE TABLE IF NOT EXISTS auth_rate_limits \(.*?\) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;\s*/s',
+    '',
+    $legacySql,
+    1
+);
+assert_true(is_string($legacySql), 'Unable to prepare the legacy schema without the new rate-limit table.');
 $legacySql = str_replace($foreignKeys, '', $legacySql);
 assert_true(mysqli_multi_query($legacyDb, $legacySql), 'Unable to import legacy SQL schema: ' . mysqli_error($legacyDb));
 do {
@@ -462,6 +469,13 @@ foreach ([
         assert_true(mysqli_next_result($legacyDb), 'Migration execution failed (' . $migrationRelativePath . '): ' . mysqli_error($legacyDb));
     } while (true);
 }
+
+$rateLimitTableResult = mysqli_query(
+    $legacyDb,
+    "SELECT COUNT(*) AS total FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'auth_rate_limits'"
+);
+$rateLimitTableRow = $rateLimitTableResult ? mysqli_fetch_assoc($rateLimitTableResult) : null;
+assert_true((int) ($rateLimitTableRow['total'] ?? 0) === 1, 'The new auth rate-limit migration did not create its table on an existing database.');
 
 $foreignKeyCountResult = mysqli_query(
     $legacyDb,
