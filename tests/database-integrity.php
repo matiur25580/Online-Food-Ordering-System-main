@@ -352,7 +352,6 @@ do {
 
 foreach ([
     '/Online-Food-Ordering-System-in-PHP-main/DATABASE FILE/migrations/001_admin_username_unique.sql',
-    '/Online-Food-Ordering-System-in-PHP-main/DATABASE FILE/migrations/002_relational_integrity.sql',
 ] as $migrationRelativePath) {
     $migrationSql = file_get_contents($root . $migrationRelativePath);
     assert_true(is_string($migrationSql), 'Unable to read migration ' . $migrationRelativePath);
@@ -369,7 +368,7 @@ foreach ([
     } while (true);
 }
 
-// Create a legacy order before migration 003. Only unambiguous title matches
+// Create legacy orders before migration 002. Only unambiguous title matches
 // should receive a restaurant ID; duplicate titles must remain unassigned.
 $legacyUserInsert = mysqli_prepare($legacyDb, 'INSERT INTO users (username, f_name, l_name, email, phone, password, address) VALUES (?, ?, ?, ?, ?, ?, ?)');
 $legacyUsername = 'legacy_ci_customer';
@@ -416,10 +415,10 @@ assert_true(mysqli_stmt_execute($ambiguousOrderInsert), 'Unable to create ambigu
 $ambiguousOrderId = mysqli_insert_id($legacyDb);
 mysqli_stmt_close($ambiguousOrderInsert);
 
-$attributionMigrationPath = $root . '/Online-Food-Ordering-System-in-PHP-main/DATABASE FILE/migrations/003_order_restaurant_attribution.sql';
+$attributionMigrationPath = $root . '/Online-Food-Ordering-System-in-PHP-main/DATABASE FILE/migrations/002_relational_integrity.sql';
 $attributionMigration = file_get_contents($attributionMigrationPath);
 assert_true(is_string($attributionMigration), 'Unable to read order restaurant attribution migration.');
-assert_true(mysqli_multi_query($legacyDb, $attributionMigration), 'Order attribution migration failed: ' . mysqli_error($legacyDb));
+assert_true(mysqli_multi_query($legacyDb, $attributionMigration), 'Relational-integrity/order-attribution migration failed: ' . mysqli_error($legacyDb));
 do {
     $attributionResult = mysqli_store_result($legacyDb);
     if ($attributionResult instanceof mysqli_result) {
@@ -428,7 +427,7 @@ do {
     if (!mysqli_more_results($legacyDb)) {
         break;
     }
-    assert_true(mysqli_next_result($legacyDb), 'Order attribution migration execution failed: ' . mysqli_error($legacyDb));
+    assert_true(mysqli_next_result($legacyDb), 'Relational-integrity/order-attribution migration execution failed: ' . mysqli_error($legacyDb));
 } while (true);
 
 $legacyBackfill = mysqli_prepare($legacyDb, 'SELECT rs_id FROM users_orders WHERE o_id = ? LIMIT 1');
