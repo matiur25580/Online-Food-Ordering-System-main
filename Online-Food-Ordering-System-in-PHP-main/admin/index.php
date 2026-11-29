@@ -63,6 +63,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                         $upgradeSucceeded = mysqli_stmt_execute($upgrade) && mysqli_stmt_affected_rows($upgrade) === 1;
                         mysqli_stmt_close($upgrade);
                         $valid = $upgradeSucceeded;
+                        if ($upgradeSucceeded) {
+                            $row['password'] = $newHash;
+                        }
                         if (!$upgradeSucceeded) {
                             error_log('Legacy admin password upgrade failed or account password changed concurrently.');
                         }
@@ -82,6 +85,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             unset($_SESSION['csrf_token'], $_SESSION['admin_csrf_token']);
             app_csrf_token();
             $_SESSION['adm_id'] = (int) $row['adm_id'];
+            $_SESSION['admin_password_fingerprint'] = hash('sha256', (string) $row['password']);
             $_SESSION['admin_csrf_token'] = bin2hex(random_bytes(32));
             header('Location: dashboard.php');
             exit;
