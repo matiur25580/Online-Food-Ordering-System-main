@@ -254,5 +254,111 @@ $categoryDeleteErrno = mysqli_stmt_errno($deleteCategory);
 mysqli_stmt_close($deleteCategory);
 assert_true(!$categoryDeleteOk && $categoryDeleteErrno === 1451, 'Category deletion must be restricted while restaurants reference it.');
 
+// Rebuild a legacy schema without the new indexes/foreign keys, then apply the
+// documented migrations to prove the upgrade path works on an existing database.
+assert_true(mysqli_query($db, 'CREATE DATABASE food_order_legacy_ci') !== false, 'Unable to create legacy migration test database.');
+$legacyDb = mysqli_connect($dbHost, $dbUser, $dbPassword, 'food_order_legacy_ci');
+assert_true($legacyDb instanceof mysqli, 'Unable to connect to the legacy migration test database.');
+assert_true(mysqli_set_charset($legacyDb, 'utf8mb4'), 'Unable to set legacy test database charset.');
+
+$legacySql = str_replace(
+    "  ADD PRIMARY KEY (`adm_id`),\n  ADD UNIQUE KEY `uq_admin_username` (`username`);",
+    "  ADD PRIMARY KEY (`adm_id`);",
+    $sql
+);
+$legacySql = str_replace(
+    "  ADD PRIMARY KEY (`d_id`),\n  ADD KEY `idx_dishes_restaurant` (`rs_id`);",
+    "  ADD PRIMARY KEY (`d_id`);",
+    $legacySql
+);
+$legacySql = str_replace(
+    "  ADD PRIMARY KEY (`id`),\n  ADD KEY `idx_remark_order_history` (`frm_id`, `remarkDate`, `id`);",
+    "  ADD PRIMARY KEY (`id`);",
+    $legacySql
+);
+$legacySql = str_replace(
+    "  ADD PRIMARY KEY (`rs_id`),\n  ADD KEY `idx_restaurant_category` (`c_id`);",
+    "  ADD PRIMARY KEY (`rs_id`);",
+    $legacySql
+);
+$legacySql = str_replace(
+    "  ADD PRIMARY KEY (`u_id`),\n  ADD UNIQUE KEY `uq_users_username` (`username`),\n  ADD UNIQUE KEY `uq_users_email` (`email`);",
+    "  ADD PRIMARY KEY (`u_id`);",
+    $legacySql
+);
+$legacySql = str_replace(
+    "  ADD PRIMARY KEY (`o_id`),\n  ADD KEY `idx_users_orders_customer_date` (`u_id`, `date`, `o_id`);",
+    "  ADD PRIMARY KEY (`o_id`);",
+    $legacySql
+);
+$foreignKeys = "-- Enforce the relationships after all referenced primary keys exist.
+ALTER TABLE `restaurant`
+  ADD CONSTRAINT `fk_restaurant_category`
+  FOREIGN KEY (`c_id`) REFERENCES `res_category` (`c_id`)
+  ON UPDATE CASCADE ON DELETE RESTRICT;
+
+ALTER TABLE `dishes`
+  ADD CONSTRAINT `fk_dishes_restaurant`
+  FOREIGN KEY (`rs_id`) REFERENCES `restaurant` (`rs_id`)
+  ON UPDATE CASCADE ON DELETE RESTRICT;
+
+ALTER TABLE `users_orders`
+  ADD CONSTRAINT `fk_orders_customer`
+  FOREIGN KEY (`u_id`) REFERENCES `users` (`u_id`)
+  ON UPDATE CASCADE ON DELETE RESTRICT;
+
+ALTER TABLE `remark`
+  ADD CONSTRAINT `fk_remark_order`
+  FOREIGN KEY (`frm_id`) REFERENCES `users_orders` (`o_id`)
+  ON UPDATE CASCADE ON DELETE RESTRICT;
+
+";
+$legacySql = str_replace($foreignKeys, '', $legacySql);
+assert_true(mysqli_multi_query($legacyDb, $legacySql), 'Unable to import legacy SQL schema: ' . mysqli_error($legacyDb));
+do {
+    $legacyResult = mysqli_store_result($legacyDb);
+    if ($legacyResult instanceof mysqli_result) {
+        mysqli_free_result($legacyResult);
+    }
+    if (!mysqli_more_results($legacyDb)) {
+        break;
+    }
+    assert_true(mysqli_next_result($legacyDb), 'Legacy SQL schema import failed: ' . mysqli_error($legacyDb));
+} while (true);
+
+foreach ([
+    '/Online-Food-Ordering-System-in-PHP-main/DATABASE FILE/migrations/001_admin_username_unique.sql',
+    '/Online-Food-Ordering-System-in-PHP-main/DATABASE FILE/migrations/002_relational_integrity.sql',
+] as $migrationRelativePath) {
+    $migrationSql = file_get_contents($root . $migrationRelativePath);
+    assert_true(is_string($migrationSql), 'Unable to read migration ' . $migrationRelativePath);
+    assert_true(mysqli_multi_query($legacyDb, $migrationSql), 'Migration failed (' . $migrationRelativePath . '): ' . mysqli_error($legacyDb));
+    do {
+        $migrationResult = mysqli_store_result($legacyDb);
+        if ($migrationResult instanceof mysqli_result) {
+            mysqli_free_result($migrationResult);
+        }
+        if (!mysqli_more_results($legacyDb)) {
+            break;
+        }
+        assert_true(mysqli_next_result($legacyDb), 'Migration execution failed (' . $migrationRelativePath . '): ' . mysqli_error($legacyDb));
+    } while (true);
+}
+
+$foreignKeyCountResult = mysqli_query(
+    $legacyDb,
+    "SELECT COUNT(*) AS total FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_TYPE = 'FOREIGN KEY'"
+);
+$foreignKeyCountRow = $foreignKeyCountResult ? mysqli_fetch_assoc($foreignKeyCountResult) : null;
+assert_true((int) ($foreignKeyCountRow['total'] ?? 0) === 4, 'Existing-database migration did not create all four foreign keys.');
+
+$uniqueIndexCountResult = mysqli_query(
+    $legacyDb,
+    "SELECT COUNT(DISTINCT INDEX_NAME) AS total FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND NON_UNIQUE = 0 AND INDEX_NAME IN ('uq_admin_username', 'uq_users_username', 'uq_users_email')"
+);
+$uniqueIndexCountRow = $uniqueIndexCountResult ? mysqli_fetch_assoc($uniqueIndexCountResult) : null;
+assert_true((int) ($uniqueIndexCountRow['total'] ?? 0) === 3, 'Existing-database migrations did not create all three unique username/email indexes.');
+
+mysqli_close($legacyDb);
 mysqli_close($db);
 fwrite(STDOUT, "Database schema, uniqueness, foreign-key and initial-admin bootstrap checks passed.\n");
