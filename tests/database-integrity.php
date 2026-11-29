@@ -26,6 +26,7 @@ assert_true(mysqli_set_charset($db, 'utf8mb4'), 'Unable to set the test database
 
 $root = dirname(__DIR__);
 require_once $root . '/Online-Food-Ordering-System-in-PHP-main/connection/cart.php';
+require_once $root . '/Online-Food-Ordering-System-in-PHP-main/connection/checkout.php';
 
 // A cart is bound to one restaurant; legacy ambiguous carts require clearing.
 $cartState = [];
@@ -206,6 +207,7 @@ $dishSlogan = 'Integration fixture';
 $dishPrice = 12.50;
 mysqli_stmt_bind_param($dishInsert, 'issds', $restaurantId, $dishTitle, $dishSlogan, $dishPrice, $image);
 assert_true(mysqli_stmt_execute($dishInsert), 'Unable to create valid dish fixture.');
+$dishId = mysqli_insert_id($db);
 mysqli_stmt_close($dishInsert);
 
 $orderInsert = mysqli_prepare($db, 'INSERT INTO users_orders (u_id, title, quantity, price) VALUES (?, ?, ?, ?)');
@@ -415,10 +417,73 @@ $utf8TableCountResult = mysqli_query($legacyDb, "SELECT COUNT(*) AS total FROM i
 $utf8TableCountRow = $utf8TableCountResult ? mysqli_fetch_assoc($utf8TableCountResult) : null;
 assert_true((int) ($utf8TableCountRow['total'] ?? 0) === 7, 'Existing-database migration did not convert all seven application tables to utf8mb4.');
 
-// Checkout must lock each selected InnoDB dish row until the order transaction commits.
-$checkoutSource = file_get_contents($root . '/Online-Food-Ordering-System-in-PHP-main/checkout.php');
-assert_true(is_string($checkoutSource), 'Unable to read checkout implementation.');
-assert_true(substr_count($checkoutSource, 'LIMIT 1 FOR UPDATE') === 1, 'Checkout must lock the selected dish row while validating and inserting its order.');
+// Checkout writes must be all-or-nothing against real InnoDB tables.
+$engineResult = mysqli_query($db, "SELECT COUNT(*) AS total FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('dishes', 'users_orders') AND ENGINE = 'InnoDB'");
+$engineRow = $engineResult ? mysqli_fetch_assoc($engineResult) : null;
+assert_true((int) ($engineRow['total'] ?? 0) === 2, 'Checkout dish and order tables must both use InnoDB transactions.');
+
+$successfulCheckout = app_place_customer_order($db, $userId, [
+    ['d_id' => $dishId, 'quantity' => 2],
+], $restaurantId);
+assert_true($successfulCheckout === 'placed', 'A valid checkout should place its order rows.');
+
+function count_customer_orders_by_title(mysqli $db, int $userId, string $title): int
+{
+    $statement = mysqli_prepare($db, 'SELECT COUNT(*) FROM users_orders WHERE u_id = ? AND title = ?');
+    assert_true($statement instanceof mysqli_stmt, 'Unable to prepare checkout atomicity count query.');
+    mysqli_stmt_bind_param($statement, 'is', $userId, $title);
+    assert_true(mysqli_stmt_execute($statement), 'Unable to execute checkout atomicity count query.');
+    mysqli_stmt_bind_result($statement, $count);
+    assert_true(mysqli_stmt_fetch($statement), 'Unable to fetch checkout atomicity count.');
+    mysqli_stmt_close($statement);
+    return (int) $count;
+}
+
+// If a later cart item is unavailable, an earlier inserted order row must roll back.
+$validDishOrderCount = count_customer_orders_by_title($db, $userId, $dishTitle);
+$unavailableCheckout = app_place_customer_order($db, $userId, [
+    ['d_id' => $dishId, 'quantity' => 1],
+    ['d_id' => 99999999, 'quantity' => 1],
+], $restaurantId);
+assert_true($unavailableCheckout === 'invalid', 'Checkout must reject a cart containing an unavailable dish.');
+assert_true(
+    count_customer_orders_by_title($db, $userId, $dishTitle) === $validDishOrderCount,
+    'Checkout must roll back earlier order rows when a later cart item is unavailable.'
+);
+
+// Force the second INSERT to fail and prove that the first INSERT is rolled back too.
+$failureDishInsert = mysqli_prepare($db, 'INSERT INTO dishes (rs_id, title, slogan, price, img) VALUES (?, ?, ?, ?, ?)');
+$failureDishTitle = 'CI Trigger Failure Dish';
+$failureDishSlogan = 'Checkout rollback fixture';
+$failureDishPrice = 4.25;
+mysqli_stmt_bind_param($failureDishInsert, 'issds', $restaurantId, $failureDishTitle, $failureDishSlogan, $failureDishPrice, $image);
+assert_true(mysqli_stmt_execute($failureDishInsert), 'Unable to create checkout insert-failure dish fixture.');
+$failureDishId = mysqli_insert_id($db);
+mysqli_stmt_close($failureDishInsert);
+assert_true(
+    mysqli_query($db, "CREATE TRIGGER ci_fail_checkout_order_insert BEFORE INSERT ON users_orders FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'forced checkout insert failure'") !== false,
+    'Unable to create deterministic checkout insert-failure trigger.'
+);
+$validDishOrderCount = count_customer_orders_by_title($db, $userId, $dishTitle);
+$failedInsertCheckout = app_place_customer_order($db, $userId, [
+    ['d_id' => $dishId, 'quantity' => 1],
+    ['d_id' => $failureDishId, 'quantity' => 1],
+], $restaurantId);
+assert_true($failedInsertCheckout === 'error', 'A database insert failure must fail the checkout.');
+assert_true(
+    count_customer_orders_by_title($db, $userId, $dishTitle) === $validDishOrderCount,
+    'Checkout must roll back earlier order rows when a later order insert fails.'
+);
+assert_true(mysqli_query($db, 'DROP TRIGGER ci_fail_checkout_order_insert') !== false, 'Unable to remove checkout test trigger.');
+assert_true(
+    count_customer_orders_by_title($db, $userId, $failureDishTitle) === 0,
+    'A failed checkout must not leave a partial order for the failing dish.'
+);
+
+// The shared checkout service must retain the selected-dish row lock for the transaction.
+$checkoutServiceSource = file_get_contents($root . '/Online-Food-Ordering-System-in-PHP-main/connection/checkout.php');
+assert_true(is_string($checkoutServiceSource), 'Unable to read checkout service.');
+assert_true(substr_count($checkoutServiceSource, 'LIMIT 1 FOR UPDATE') === 1, 'Checkout service must lock the selected dish row while validating and inserting its order.');
 
 // Uploaded image directories must deny direct requests for executable script types.
 foreach ([
