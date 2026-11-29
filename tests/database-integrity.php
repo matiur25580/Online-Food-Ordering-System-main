@@ -27,6 +27,50 @@ assert_true(mysqli_set_charset($db, 'utf8mb4'), 'Unable to set the test database
 $root = dirname(__DIR__);
 require_once $root . '/Online-Food-Ordering-System-in-PHP-main/connection/cart.php';
 require_once $root . '/Online-Food-Ordering-System-in-PHP-main/connection/checkout.php';
+require_once $root . '/Online-Food-Ordering-System-in-PHP-main/connection/rate_limit.php';
+require_once $root . '/Online-Food-Ordering-System-in-PHP-main/connection/session.php';
+assert_true(app_csrf_request_is_valid('POST', 'csrf-token-value', 'csrf-token-value'), 'A matching POST CSRF token must be accepted.');
+assert_true(!app_csrf_request_is_valid('GET', 'csrf-token-value', 'csrf-token-value'), 'A state-changing GET request must be rejected even with a matching token.');
+assert_true(!app_csrf_request_is_valid('POST', 'attacker-token', 'csrf-token-value'), 'A mismatched CSRF token must be rejected.');
+assert_true(!app_csrf_request_is_valid('POST', ['csrf-token-value'], 'csrf-token-value'), 'Non-string CSRF input must be rejected.');
+assert_true(!app_csrf_request_is_valid('POST', 'csrf-token-value', ''), 'An absent CSRF session token must be rejected.');
+
+$customerLoginSource = file_get_contents($root . '/Online-Food-Ordering-System-in-PHP-main/login.php');
+$adminLoginSource = file_get_contents($root . '/Online-Food-Ordering-System-in-PHP-main/admin/index.php');
+$registrationSource = file_get_contents($root . '/Online-Food-Ordering-System-in-PHP-main/registration.php');
+assert_true(is_string($customerLoginSource) && str_contains($customerLoginSource, "app_require_auth_rate_limit(\$db, 'customer-login'"), 'Customer login must use the shared rate limiter.');
+assert_true(is_string($adminLoginSource) && str_contains($adminLoginSource, "app_require_auth_rate_limit(\$db, 'admin-login'"), 'Admin login must use the shared rate limiter.');
+assert_true(is_string($registrationSource) && str_contains($registrationSource, "app_require_auth_rate_limit(\$db, 'customer-registration'"), 'Customer registration must use the shared rate limiter.');
+
+$adminMutationFiles = [
+    'admin/delete_orders.php', 'admin/delete_menu.php', 'admin/delete_users.php',
+    'admin/delete_category.php', 'admin/delete_restaurant.php', 'admin/order_update.php',
+    'admin/add_category.php', 'admin/add_menu.php', 'admin/add_restaurant.php',
+    'admin/update_category.php', 'admin/update_menu.php', 'admin/update_restaurant.php',
+    'admin/update_users.php', 'admin/update_user_status.php', 'admin/logout.php',
+];
+foreach ($adminMutationFiles as $relativePath) {
+    $source = file_get_contents($root . '/Online-Food-Ordering-System-in-PHP-main/' . $relativePath);
+    assert_true(is_string($source), 'Unable to read protected admin mutation: ' . $relativePath);
+    assert_true(str_contains($source, "require_once __DIR__ . '/auth_guard.php'"), 'Admin mutation must use the centralized identity guard: ' . $relativePath);
+    assert_true(str_contains($source, 'admin_require_csrf_post()'), 'Admin mutation must require POST and CSRF: ' . $relativePath);
+}
+$adminReadOnlyPages = [
+    'admin/all_menu.php', 'admin/all_orders.php', 'admin/all_restaurant.php',
+    'admin/all_users.php', 'admin/dashboard.php', 'admin/view_order.php',
+    'admin/userprofile.php',
+];
+foreach ($adminReadOnlyPages as $relativePath) {
+    $source = file_get_contents($root . '/Online-Food-Ordering-System-in-PHP-main/' . $relativePath);
+    assert_true(is_string($source) && str_contains($source, "require_once __DIR__ . '/auth_guard.php'"), 'Protected admin page must use the centralized identity guard: ' . $relativePath);
+}
+$adminGuardSource = file_get_contents($root . '/Online-Food-Ordering-System-in-PHP-main/admin/auth_guard.php');
+assert_true(is_string($adminGuardSource) && str_contains($adminGuardSource, 'getimagesize(') && str_contains($adminGuardSource, 'new finfo(FILEINFO_MIME_TYPE)') && str_contains($adminGuardSource, 'move_uploaded_file('), 'Admin uploads must validate detected image content and use a generated destination.');
+assert_true(str_contains($adminGuardSource, '1024 * 1024'), 'Admin image uploads must enforce the one-megabyte size limit.');
+$customerDeleteSource = file_get_contents($root . '/Online-Food-Ordering-System-in-PHP-main/delete_orders.php');
+assert_true(is_string($customerDeleteSource) && str_contains($customerDeleteSource, 'app_require_csrf_post()') && str_contains($customerDeleteSource, 'INPUT_POST'), 'Customer order cancellation must be POST-only and CSRF-protected.');
+
+
 
 // A cart is bound to one restaurant; legacy ambiguous carts require clearing.
 $cartState = [];
@@ -55,6 +99,49 @@ do {
     }
     assert_true(mysqli_next_result($db), 'SQL seed import failed: ' . mysqli_error($db));
 } while (true);
+
+// Authentication throttling is persistent, bounded, windowed and privacy-preserving.
+$rateLimitNow = new DateTimeImmutable('2026-11-29 12:00:00', new DateTimeZone('UTC'));
+$rateLimitIdentifier = 'ci-rate-limit-' . bin2hex(random_bytes(8));
+for ($attempt = 1; $attempt <= 3; $attempt++) {
+    assert_true(
+        app_rate_limit($db, 'ci-login', $rateLimitIdentifier, 3, 900, $rateLimitNow),
+        'The configured number of authentication attempts should be allowed.'
+    );
+}
+assert_true(
+    !app_rate_limit($db, 'ci-login', $rateLimitIdentifier, 3, 900, $rateLimitNow),
+    'Authentication attempts beyond the configured limit must be rejected.'
+);
+assert_true(
+    app_rate_limit($db, 'ci-login', $rateLimitIdentifier, 3, 900, $rateLimitNow->modify('+901 seconds')),
+    'A new authentication window should reset the attempt counter.'
+);
+$originalRemoteAddress = $_SERVER['REMOTE_ADDR'] ?? null;
+$_SERVER['REMOTE_ADDR'] = '198.51.100.44';
+$ipRateScope = 'ci-ip-limit';
+$ipRateIdentifier = 'ci-ip-limit-account-' . bin2hex(random_bytes(8));
+assert_true(app_auth_rate_limit($db, $ipRateScope, $ipRateIdentifier, 2, 900, $rateLimitNow), 'The first IP/account authentication attempt should be allowed.');
+assert_true(app_auth_rate_limit($db, $ipRateScope, $ipRateIdentifier, 2, 900, $rateLimitNow), 'The second IP/account authentication attempt should be allowed.');
+assert_true(!app_auth_rate_limit($db, $ipRateScope, $ipRateIdentifier, 2, 900, $rateLimitNow), 'The shared IP limit must reject attempts beyond its configured maximum.');
+if ($originalRemoteAddress === null) {
+    unset($_SERVER['REMOTE_ADDR']);
+} else {
+    $_SERVER['REMOTE_ADDR'] = $originalRemoteAddress;
+}
+$rateLimitHash = hash('sha256', 'ci-login' . "\0" . strtolower(trim($rateLimitIdentifier)));
+$rateLimitLookup = mysqli_prepare($db, 'SELECT identifier_hash FROM auth_rate_limits WHERE scope = ? AND identifier_hash = ? LIMIT 1');
+$rateLimitScope = 'ci-login';
+mysqli_stmt_bind_param($rateLimitLookup, 'ss', $rateLimitScope, $rateLimitHash);
+assert_true(mysqli_stmt_execute($rateLimitLookup), 'Unable to verify hashed authentication rate-limit identifiers.');
+mysqli_stmt_bind_result($rateLimitLookup, $storedRateLimitHash);
+assert_true(mysqli_stmt_fetch($rateLimitLookup), 'The authentication rate-limit record was not persisted.');
+assert_true($storedRateLimitHash === $rateLimitHash, 'Authentication rate-limit identifiers must be stored as hashes.');
+mysqli_stmt_close($rateLimitLookup);
+$rateLimitCleanup = mysqli_prepare($db, 'DELETE FROM auth_rate_limits WHERE scope = ? AND identifier_hash = ?');
+mysqli_stmt_bind_param($rateLimitCleanup, 'ss', $rateLimitScope, $rateLimitHash);
+assert_true(mysqli_stmt_execute($rateLimitCleanup), 'Unable to clean up authentication rate-limit test data.');
+mysqli_stmt_close($rateLimitCleanup);
 
 $count = mysqli_query($db, 'SELECT COUNT(*) AS total FROM admin');
 $countRow = $count ? mysqli_fetch_assoc($count) : null;
@@ -332,6 +419,28 @@ $restaurantDeleteErrno = mysqli_stmt_errno($deleteRestaurant);
 mysqli_stmt_close($deleteRestaurant);
 assert_true(!$restaurantDeleteOk && $restaurantDeleteErrno === 1451, 'Restaurant deletion must be restricted while dishes reference it.');
 
+// SQL injection-shaped category text must remain data when written through a prepared statement.
+$injectionPayload = "CI'); DROP TABLE users; --";
+$injectionInsert = mysqli_prepare($db, 'INSERT INTO res_category (c_name) VALUES (?)');
+assert_true($injectionInsert instanceof mysqli_stmt, 'Unable to prepare the SQL injection regression fixture.');
+mysqli_stmt_bind_param($injectionInsert, 's', $injectionPayload);
+assert_true(mysqli_stmt_execute($injectionInsert), 'SQL injection-shaped category input should be stored as ordinary data.');
+$injectionCategoryId = mysqli_insert_id($db);
+mysqli_stmt_close($injectionInsert);
+$injectionLookup = mysqli_prepare($db, 'SELECT c_name FROM res_category WHERE c_id = ? LIMIT 1');
+mysqli_stmt_bind_param($injectionLookup, 'i', $injectionCategoryId);
+assert_true(mysqli_stmt_execute($injectionLookup), 'Unable to verify SQL injection-shaped category data.');
+mysqli_stmt_bind_result($injectionLookup, $storedInjectionPayload);
+assert_true(mysqli_stmt_fetch($injectionLookup) && $storedInjectionPayload === $injectionPayload, 'SQL injection-shaped input must be preserved literally.');
+mysqli_stmt_close($injectionLookup);
+$injectionCleanup = mysqli_prepare($db, 'DELETE FROM res_category WHERE c_id = ?');
+mysqli_stmt_bind_param($injectionCleanup, 'i', $injectionCategoryId);
+assert_true(mysqli_stmt_execute($injectionCleanup), 'Unable to clean up SQL injection regression fixture.');
+mysqli_stmt_close($injectionCleanup);
+$usersTableCheck = mysqli_query($db, "SELECT COUNT(*) AS total FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users'");
+$usersTableRow = $usersTableCheck ? mysqli_fetch_assoc($usersTableCheck) : null;
+assert_true((int) ($usersTableRow['total'] ?? 0) === 1, 'SQL injection-shaped input must not alter database tables.');
+
 $deleteCategory = mysqli_prepare($db, 'DELETE FROM res_category WHERE c_id = 1');
 $categoryDeleteOk = mysqli_stmt_execute($deleteCategory);
 $categoryDeleteErrno = mysqli_stmt_errno($deleteCategory);
@@ -398,6 +507,13 @@ ALTER TABLE `remark`
   ON UPDATE CASCADE ON DELETE RESTRICT;
 
 ";
+$legacySql = preg_replace(
+    '/-- Persistent, privacy-preserving authentication rate-limit buckets\.\s*CREATE TABLE IF NOT EXISTS auth_rate_limits \(.*?\) ENGINE=InnoDB DEFAULT CHARSET=[^;]+;\s*/s',
+    '',
+    $legacySql,
+    1
+);
+assert_true(is_string($legacySql), 'Unable to prepare the legacy schema without the new rate-limit table.');
 $legacySql = str_replace($foreignKeys, '', $legacySql);
 assert_true(mysqli_multi_query($legacyDb, $legacySql), 'Unable to import legacy SQL schema: ' . mysqli_error($legacyDb));
 do {
@@ -414,6 +530,7 @@ do {
 foreach ([
     '/Online-Food-Ordering-System-in-PHP-main/DATABASE FILE/migrations/001_admin_username_unique.sql',
     '/Online-Food-Ordering-System-in-PHP-main/DATABASE FILE/migrations/002_relational_integrity.sql',
+    '/Online-Food-Ordering-System-in-PHP-main/DATABASE FILE/migrations/003_auth_rate_limits.sql',
 ] as $migrationRelativePath) {
     $migrationSql = file_get_contents($root . $migrationRelativePath);
     assert_true(is_string($migrationSql), 'Unable to read migration ' . $migrationRelativePath);
@@ -429,6 +546,13 @@ foreach ([
         assert_true(mysqli_next_result($legacyDb), 'Migration execution failed (' . $migrationRelativePath . '): ' . mysqli_error($legacyDb));
     } while (true);
 }
+
+$rateLimitTableResult = mysqli_query(
+    $legacyDb,
+    "SELECT COUNT(*) AS total FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'auth_rate_limits'"
+);
+$rateLimitTableRow = $rateLimitTableResult ? mysqli_fetch_assoc($rateLimitTableResult) : null;
+assert_true((int) ($rateLimitTableRow['total'] ?? 0) === 1, 'The new auth rate-limit migration did not create its table on an existing database.');
 
 $foreignKeyCountResult = mysqli_query(
     $legacyDb,
@@ -454,9 +578,16 @@ $engineRow = $engineResult ? mysqli_fetch_assoc($engineResult) : null;
 assert_true((int) ($engineRow['total'] ?? 0) === 2, 'Checkout dish and order tables must both use InnoDB transactions.');
 
 $successfulCheckout = app_place_customer_order($db, $userId, [
-    ['d_id' => $dishId, 'quantity' => 2],
+    ['d_id' => $dishId, 'quantity' => 2, 'title' => 'Forged Client Dish', 'price' => 0.01],
 ], $restaurantId);
 assert_true($successfulCheckout === 'placed', 'A valid checkout should place its order rows.');
+$checkoutVerification = mysqli_prepare($db, 'SELECT title, price, quantity FROM users_orders WHERE u_id = ? ORDER BY o_id DESC LIMIT 1');
+mysqli_stmt_bind_param($checkoutVerification, 'i', $userId);
+assert_true(mysqli_stmt_execute($checkoutVerification), 'Unable to verify server-calculated checkout values.');
+mysqli_stmt_bind_result($checkoutVerification, $savedCheckoutTitle, $savedCheckoutPrice, $savedCheckoutQuantity);
+assert_true(mysqli_stmt_fetch($checkoutVerification), 'The successful checkout row could not be loaded.');
+assert_true($savedCheckoutTitle === $dishTitle && (float) $savedCheckoutPrice === 12.50 && (int) $savedCheckoutQuantity === 2, 'Checkout must ignore client-supplied dish title and price and use the current database values.');
+mysqli_stmt_close($checkoutVerification);
 
 function count_customer_orders_by_title(mysqli $db, int $userId, string $title): int
 {

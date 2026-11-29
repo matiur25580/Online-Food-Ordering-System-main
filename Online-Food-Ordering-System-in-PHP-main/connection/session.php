@@ -28,16 +28,23 @@ function app_csrf_token(): string
     return $_SESSION['csrf_token'];
 }
 
+function app_csrf_request_is_valid($method, $submitted, $expected): bool
+{
+    return $method === 'POST' && is_string($submitted) && is_string($expected)
+        && $expected !== '' && hash_equals($expected, $submitted);
+}
+
 function app_require_csrf_post(): void
 {
-    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+    $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+    if ($method !== 'POST') {
         http_response_code(405);
         header('Allow: POST');
         exit('Method not allowed.');
     }
     $submitted = $_POST['csrf_token'] ?? '';
     $expected = $_SESSION['csrf_token'] ?? '';
-    if (!is_string($submitted) || !is_string($expected) || $expected === '' || !hash_equals($expected, $submitted)) {
+    if (!app_csrf_request_is_valid($method, $submitted, $expected)) {
         http_response_code(403);
         exit('Invalid request token.');
     }
