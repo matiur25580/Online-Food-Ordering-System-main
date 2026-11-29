@@ -63,7 +63,7 @@ function admin_require_csrf_post(): void
     }
     $submitted = $_POST['csrf_token'] ?? '';
     $expected = $_SESSION['admin_csrf_token'] ?? '';
-    if (!is_string($submitted) || !is_string($expected) || $expected === '' || !hash_equals($expected, $submitted)) {
+    if (!app_csrf_request_is_valid('POST', $submitted, $expected)) {
         http_response_code(403);
         exit('Invalid security token. Please refresh and try again.');
     }
