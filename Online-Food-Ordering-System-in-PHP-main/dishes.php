@@ -1,19 +1,22 @@
-<!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-<!DOCTYPE html>
-<html lang="en">
 <?php
 include("connection/connect.php"); 
 error_reporting(0);
 session_start();
+if (empty($_SESSION['cart_csrf_token'])) {
+    $_SESSION['cart_csrf_token'] = bin2hex(random_bytes(32));
+}
+$restaurantId = filter_input(INPUT_GET, 'res_id', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+if (!$restaurantId) {
+    http_response_code(400);
+    exit('Invalid restaurant reference.');
+}
 
 include_once 'product-action.php'; 
 
 ?>
-<!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-
+<!DOCTYPE html>
+<html lang="en">
+<!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
 <head>
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
@@ -30,10 +33,8 @@ include_once 'product-action.php';
 </head>
 
 <body>
-    <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-    <header id="header" class="header-scroll top-header headrom">
+    <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+<header id="header" class="header-scroll top-header headrom">
         <nav class="navbar navbar-dark">
             <div class="container">
                 <button class="navbar-toggler hidden-lg-up" type="button" data-toggle="collapse" data-target="#mainNavbarCollapse">&#9776;</button>
@@ -58,10 +59,8 @@ include_once 'product-action.php';
 							}
 
 						?>
-                        <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-                    </ul>
+                        <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+</ul>
                 </div>
             </div>
         </nav>
@@ -72,16 +71,29 @@ include_once 'product-action.php';
                 <ul class="row links">
 
                     <li class="col-xs-12 col-sm-4 link-item"><span>1</span><a href="restaurants.php">Choose Restaurant</a></li>
-                    <li class="col-xs-12 col-sm-4 link-item active"><span>2</span><a href="dishes.php?res_id=<?php echo $_GET['res_id']; ?>">Pick Your favorite food</a></li>
+                    <li class="col-xs-12 col-sm-4 link-item active"><span>2</span><a href="dishes.php?res_id=<?php echo (int) $restaurantId; ?>">Pick Your favorite food</a></li>
                     <li class="col-xs-12 col-sm-4 link-item"><span>3</span><a href="#">Order and Pay</a></li>
 
                 </ul>
             </div>
         </div>
-        <?php $ress= mysqli_query($db,"select * from restaurant where rs_id='$_GET[res_id]'");
-									     $rows=mysqli_fetch_array($ress);
-										  
-										  ?>
+        <?php
+        $restaurantQuery = mysqli_prepare($db, 'SELECT rs_id, title, address, image FROM restaurant WHERE rs_id = ? LIMIT 1');
+        if (!$restaurantQuery) {
+            error_log('Unable to prepare restaurant lookup: ' . mysqli_error($db));
+            http_response_code(500);
+            exit('Unable to load this restaurant.');
+        }
+        mysqli_stmt_bind_param($restaurantQuery, 'i', $restaurantId);
+        mysqli_stmt_execute($restaurantQuery);
+        $restaurantResult = mysqli_stmt_get_result($restaurantQuery);
+        $rows = $restaurantResult ? mysqli_fetch_assoc($restaurantResult) : null;
+        mysqli_stmt_close($restaurantQuery);
+        if (!$rows) {
+            http_response_code(404);
+            exit('Restaurant not found.');
+        }
+        ?>
         <section class="inner-page-hero bg-image" data-image-src="images/img/restrrr.png">
             <div class="profile">
                 <div class="container">
@@ -91,13 +103,11 @@ include_once 'product-action.php';
                                 <figure><?php echo '<img src="admin/Res_img/'.$rows['image'].'" alt="Restaurant logo">'; ?></figure>
                             </div>
                         </div>
-                        <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-                        <div class="col-xs-12 col-sm-12 col-md-8 col-lg-8 profile-desc">
+                        <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+<div class="col-xs-12 col-sm-12 col-md-8 col-lg-8 profile-desc">
                             <div class="pull-left right-text white-txt">
-                                <h6><a href="#"><?php echo $rows['title']; ?></a></h6>
-                                <p><?php echo $rows['address']; ?></p>
+                                <h6><a href="#"><?php echo htmlspecialchars((string) $rows['title'], ENT_QUOTES, "UTF-8"); ?></a></h6>
+                                <p><?php echo htmlspecialchars((string) $rows['address'], ENT_QUOTES, "UTF-8"); ?></p>
                             </div>
                         </div>
 
@@ -108,10 +118,8 @@ include_once 'product-action.php';
         </section>
         <div class="breadcrumb">
             <div class="container">
-                <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-            </div>
+                <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+</div>
         </div>
         <div class="container m-t-30">
             <div class="row">
@@ -129,20 +137,20 @@ include_once 'product-action.php';
                         <div class="order-row bg-white">
                             <div class="widget-body">
 
-                                <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-                                <?php
+                                <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+<?php
 
 $item_total = 0;
 
-foreach ($_SESSION["cart_item"] as $item)  
+foreach (($_SESSION["cart_item"] ?? []) as $item)  
 {
 ?>
 
                                 <div class="title-row">
-                                    <?php echo $item["title"]; ?><a href="dishes.php?res_id=<?php echo $_GET['res_id']; ?>&action=remove&id=<?php echo $item["d_id"]; ?>">
-                                        <i class="fa fa-trash pull-right"></i></a>
+                                    <?php echo htmlspecialchars((string) $item["title"], ENT_QUOTES, "UTF-8"); ?><form method="post" action="dishes.php?res_id=<?php echo (int) $restaurantId; ?>&action=remove&id=<?php echo (int) $item["d_id"]; ?>" class="d-inline">
+                                        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['cart_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
+                                        <button type="submit" class="btn btn-link p-0" aria-label="Remove item"><i class="fa fa-trash pull-right"></i></button>
+                                    </form>
                                 </div>
 
                                 <div class="form-group row no-gutter">
@@ -160,12 +168,8 @@ foreach ($_SESSION["cart_item"] as $item)
 $item_total += ($item["price"]*$item["quantity"]); 
 }
 ?>
-                                <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-
-
-                            </div>
+                                <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+</div>
                         </div>
 
 
@@ -180,13 +184,13 @@ $item_total += ($item["price"]*$item["quantity"]);
                                         ?>
 
 
-                                <a href="checkout.php?res_id=<?php echo $_GET['res_id'];?>&action=check" class="btn btn-danger btn-lg disabled">Checkout</a>
+                                <a href="checkout.php?res_id=<?php echo (int) $restaurantId; ?>&action=check" class="btn btn-danger btn-lg disabled">Checkout</a>
 
                                 <?php
                                         }
                                         else{   
                                         ?>
-                                <a href="checkout.php?res_id=<?php echo $_GET['res_id'];?>&action=check" class="btn btn-success btn-lg active">Checkout</a>
+                                <a href="checkout.php?res_id=<?php echo (int) $restaurantId; ?>&action=check" class="btn btn-success btn-lg active">Checkout</a>
                                 <?php   
                                         }
                                         ?>
@@ -195,11 +199,8 @@ $item_total += ($item["price"]*$item["quantity"]);
                         </div>
 
 
-                        <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-
-                    </div>
+                        <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+</div>
                 </div>
 
                 <div class="col-md-8">
@@ -216,10 +217,16 @@ $item_total += ($item["price"]*$item["quantity"]);
                             <div class="clearfix"></div>
                         </div>
                         <div class="collapse in" id="popular2">
-                            <?php  
-									$stmt = $db->prepare("select * from dishes where rs_id='$_GET[res_id]'");
-									$stmt->execute();
-									$products = $stmt->get_result();
+                            <?php
+                                $stmt = mysqli_prepare($db, 'SELECT * FROM dishes WHERE rs_id = ? ORDER BY d_id DESC');
+                                if (!$stmt) {
+                                    error_log('Unable to prepare restaurant menu query: ' . mysqli_error($db));
+                                    http_response_code(500);
+                                    exit('Unable to load this menu.');
+                                }
+                                mysqli_stmt_bind_param($stmt, 'i', $restaurantId);
+                                mysqli_stmt_execute($stmt);
+                                $products = mysqli_stmt_get_result($stmt);
 									if (!empty($products)) 
 									{
 									foreach($products as $product)
@@ -228,13 +235,12 @@ $item_total += ($item["price"]*$item["quantity"]);
 													
 													 
 													 ?>
-                            <!--  Author Name: Matiur Rahaman.
-                                                     GitHub link: https://github.com/matiur25580
-
-                            <div class="food-item">
+                            <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+<div class="food-item">
                                 <div class="row">
                                     <div class="col-xs-12 col-sm-12 col-lg-8">
-                                        <form method="post" action='dishes.php?res_id=<?php echo $_GET['res_id'];?>&action=add&id=<?php echo $product['d_id']; ?>'>
+                                        <form method="post" action='dishes.php?res_id=<?php echo (int) $restaurantId; ?>&action=add&id=<?php echo $product['d_id']; ?>'>
+                                            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['cart_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
                                             <div class="rest-logo pull-left">
                                                 <a class="restaurant-logo pull-left" href="#"><?php echo '<img src="admin/Res_img/dishes/'.$product['img'].'" alt="Food logo">'; ?></a>
                                             </div>
@@ -255,11 +261,8 @@ $item_total += ($item["price"]*$item["quantity"]);
                                 </div>
 
                             </div>
-                            <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-
-                            <?php
+                            <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+<?php
 									  }
 									}
 									
@@ -277,19 +280,14 @@ $item_total += ($item["price"]*$item["quantity"]);
             </div>
 
         </div>
-        <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-
-        <?php include "include/footer.php" ?>
+        <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+<?php include "include/footer.php" ?>
 
     </div>
 
     </div>
-    <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-    <div class="modal fade" id="order-modal" tabindex="-1" role="dialog" aria-hidden="true">
+    <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+<div class="modal fade" id="order-modal" tabindex="-1" role="dialog" aria-hidden="true">
         <div class="modal-dialog" role="document">
             <div class="modal-content">
                 <button type="button" class="close" data-dismiss="modal" aria-label="Close"> <span aria-hidden="true">&times;</span> </button>
@@ -306,9 +304,8 @@ $item_total += ($item["price"]*$item["quantity"]);
                                 </div>
 
                             </div>
-                            <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-                            <div class="col-xs-6 col-sm-2 col-lg-2 text-xs-center"> <span class="price pull-left">$ 2.99</span></div>
+                            <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+<div class="col-xs-6 col-sm-2 col-lg-2 text-xs-center"> <span class="price pull-left">$ 2.99</span></div>
                             <div class="col-xs-6 col-sm-4 col-lg-4">
                                 <div class="row no-gutter">
                                     <div class="col-xs-7">
@@ -339,9 +336,8 @@ $item_total += ($item["price"]*$item["quantity"]);
                                 </div>
 
                             </div>
-                            <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-                            <div class="col-xs-6 col-sm-2 col-lg-2 text-xs-center"> <span class="price pull-left">$ 2.49</span></div>
+                            <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+<div class="col-xs-6 col-sm-2 col-lg-2 text-xs-center"> <span class="price pull-left">$ 2.49</span></div>
                             <div class="col-xs-6 col-sm-4 col-lg-4">
                                 <div class="row no-gutter">
                                     <div class="col-xs-7">
@@ -372,9 +368,8 @@ $item_total += ($item["price"]*$item["quantity"]);
                                 </div>
 
                             </div>
-                            <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-                            <div class="col-xs-6 col-sm-2 col-lg-2 text-xs-center"> <span class="price pull-left">$ 1.99</span></div>
+                            <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+<div class="col-xs-6 col-sm-2 col-lg-2 text-xs-center"> <span class="price pull-left">$ 1.99</span></div>
                             <div class="col-xs-6 col-sm-4 col-lg-4">
                                 <div class="row no-gutter">
                                     <div class="col-xs-7">
@@ -405,9 +400,8 @@ $item_total += ($item["price"]*$item["quantity"]);
                                 </div>
 
                             </div>
-                            <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-                            <div class="col-xs-6 col-sm-2 col-lg-2 text-xs-center"> <span class="price pull-left">$ 3.15</span></div>
+                            <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+<div class="col-xs-6 col-sm-2 col-lg-2 text-xs-center"> <span class="price pull-left">$ 3.15</span></div>
                             <div class="col-xs-6 col-sm-4 col-lg-4">
                                 <div class="row no-gutter">
                                     <div class="col-xs-7">

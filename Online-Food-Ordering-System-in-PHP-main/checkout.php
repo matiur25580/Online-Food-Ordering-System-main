@@ -1,5 +1,3 @@
-<!DOCTYPE html>
-<html lang="en">
 <?php
 include("connection/connect.php");
 session_start();
@@ -13,8 +11,33 @@ if (empty($_SESSION["csrf_token"])) {
     $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
 }
 
-$item_total = 0;
+$item_total = 0.0;
+$success = '';
 $cart = $_SESSION["cart_item"] ?? [];
+if (is_array($cart) && $cart !== []) {
+    $summaryQuery = mysqli_prepare($db, "SELECT price FROM dishes WHERE d_id = ? LIMIT 1");
+    if (!$summaryQuery) {
+        error_log("Unable to prepare checkout summary query: " . mysqli_error($db));
+        http_response_code(500);
+        exit("Unable to load your cart.");
+    }
+    foreach ($cart as $item) {
+        $dishId = filter_var($item["d_id"] ?? null, FILTER_VALIDATE_INT, ["options" => ["min_range" => 1]]);
+        $quantity = filter_var($item["quantity"] ?? null, FILTER_VALIDATE_INT, ["options" => ["min_range" => 1, "max_range" => 99]]);
+        if ($dishId === false || $quantity === false) {
+            continue;
+        }
+        mysqli_stmt_bind_param($summaryQuery, "i", $dishId);
+        if (mysqli_stmt_execute($summaryQuery)) {
+            $summaryResult = mysqli_stmt_get_result($summaryQuery);
+            $dish = $summaryResult ? mysqli_fetch_assoc($summaryResult) : null;
+            if ($dish) {
+                $item_total += (float) $dish["price"] * $quantity;
+            }
+        }
+    }
+    mysqli_stmt_close($summaryQuery);
+}
 
 if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["submit"])) {
     $submittedToken = $_POST["csrf_token"] ?? "";
@@ -94,6 +117,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["submit"])) {
     exit;
 }
 ?>
+<!DOCTYPE html>
+<html lang="en">
 <head>
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
@@ -110,9 +135,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["submit"])) {
 </head>
 
 <body>
-    <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-    <div class="site-wrapper">
+    <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+<div class="site-wrapper">
         <header id="header" class="header-scroll top-header headrom">
             <nav class="navbar navbar-dark">
                 <div class="container">
@@ -138,9 +162,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["submit"])) {
 							}
 
 						?>
-                            <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-                        </ul>
+                            <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+</ul>
                     </div>
                 </div>
             </nav>
@@ -160,22 +183,20 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["submit"])) {
             <div class="container">
 
                 <span style="color:green;">
-                    <?php echo $success; ?>
+                    <?php echo htmlspecialchars((string) $success, ENT_QUOTES, "UTF-8"); ?>
                 </span>
 
             </div>
 
 
-            <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-            <div class="container m-t-30">
+            <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+<div class="container m-t-30">
                 <form action="" method="post">
                     <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION["csrf_token"], ENT_QUOTES, "UTF-8"); ?>">
                     <div class="widget clearfix">
 
                         <div class="widget-body">
-                            <form method="post" action="#">
+                            
                                 <div class="row">
 
                                     <div class="col-sm-12">
@@ -188,10 +209,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["submit"])) {
                                                 <table class="table">
                                                     <tbody>
 
-                                                        <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-                                                        <tr>
+                                                        <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+<tr>
                                                             <td>Cart Subtotal</td>
                                                             <td> <?php echo "$".$item_total; ?></td>
                                                         </tr>
@@ -205,11 +224,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["submit"])) {
                                                         </tr>
                                                     </tbody>
 
-                                                    <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-
-
-                                                </table>
+                                                    <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+</table>
                                             </div>
                                         </div>
                                         <div class="payment-option">
@@ -224,19 +240,23 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["submit"])) {
                                                         <input name="mod" type="radio" value="paypal" disabled class="custom-control-input"> <span class="custom-control-indicator"></span> <span class="custom-control-description">Paypal <img src="images/paypal.jpg" alt="" width="90"></span> </label>
                                                 </li>
                                             </ul>
-                                            <p class="text-xs-center"> <input type="submit" onclick="return confirm('Do you want to confirm the order?');" name="submit" class="btn btn-success btn-block" value="Order Now"> </p>
+                                            <p class="text-xs-center">
+                                                <?php if (is_array($cart) && $cart !== []): ?>
+                                                    <input type="submit" onclick="return confirm('Do you want to confirm the order?');" name="submit" class="btn btn-success btn-block" value="Order Now">
+                                                <?php else: ?>
+                                                    <button type="button" class="btn btn-success btn-block" disabled>Your cart is empty</button>
+                                                <?php endif; ?>
+                                            </p>
                                         </div>
-                            </form>
-                        </div>
+</div>
                     </div>
 
             </div>
         </div>
         </form>
     </div>
-    <!--  Author Name: Matiur Rahaman.
-                        GitHub link: https://github.com/matiur25580
-    <?php include "include/footer.php" ?>
+    <!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
+<?php include "include/footer.php" ?>
     </div>
     </div>
 
@@ -251,5 +271,4 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["submit"])) {
 </body>
 
 </html>
-<!--  Author Name: Matiur Rahaman.
-GitHub link: https://github.com/matiur25580
+<!-- Author: Matiur Rahaman | GitHub: https://github.com/matiur25580 -->
