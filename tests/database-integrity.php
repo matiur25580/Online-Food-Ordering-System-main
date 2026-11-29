@@ -391,6 +391,28 @@ $restaurantDeleteErrno = mysqli_stmt_errno($deleteRestaurant);
 mysqli_stmt_close($deleteRestaurant);
 assert_true(!$restaurantDeleteOk && $restaurantDeleteErrno === 1451, 'Restaurant deletion must be restricted while dishes reference it.');
 
+// SQL injection-shaped category text must remain data when written through a prepared statement.
+$injectionPayload = "CI'); DROP TABLE users; --";
+$injectionInsert = mysqli_prepare($db, 'INSERT INTO res_category (c_name) VALUES (?)');
+assert_true($injectionInsert instanceof mysqli_stmt, 'Unable to prepare the SQL injection regression fixture.');
+mysqli_stmt_bind_param($injectionInsert, 's', $injectionPayload);
+assert_true(mysqli_stmt_execute($injectionInsert), 'SQL injection-shaped category input should be stored as ordinary data.');
+$injectionCategoryId = mysqli_insert_id($db);
+mysqli_stmt_close($injectionInsert);
+$injectionLookup = mysqli_prepare($db, 'SELECT c_name FROM res_category WHERE c_id = ? LIMIT 1');
+mysqli_stmt_bind_param($injectionLookup, 'i', $injectionCategoryId);
+assert_true(mysqli_stmt_execute($injectionLookup), 'Unable to verify SQL injection-shaped category data.');
+mysqli_stmt_bind_result($injectionLookup, $storedInjectionPayload);
+assert_true(mysqli_stmt_fetch($injectionLookup) && $storedInjectionPayload === $injectionPayload, 'SQL injection-shaped input must be preserved literally.');
+mysqli_stmt_close($injectionLookup);
+$injectionCleanup = mysqli_prepare($db, 'DELETE FROM res_category WHERE c_id = ?');
+mysqli_stmt_bind_param($injectionCleanup, 'i', $injectionCategoryId);
+assert_true(mysqli_stmt_execute($injectionCleanup), 'Unable to clean up SQL injection regression fixture.');
+mysqli_stmt_close($injectionCleanup);
+$usersTableCheck = mysqli_query($db, "SELECT COUNT(*) AS total FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users'");
+$usersTableRow = $usersTableCheck ? mysqli_fetch_assoc($usersTableCheck) : null;
+assert_true((int) ($usersTableRow['total'] ?? 0) === 1, 'SQL injection-shaped input must not alter database tables.');
+
 $deleteCategory = mysqli_prepare($db, 'DELETE FROM res_category WHERE c_id = 1');
 $categoryDeleteOk = mysqli_stmt_execute($deleteCategory);
 $categoryDeleteErrno = mysqli_stmt_errno($deleteCategory);
@@ -528,9 +550,16 @@ $engineRow = $engineResult ? mysqli_fetch_assoc($engineResult) : null;
 assert_true((int) ($engineRow['total'] ?? 0) === 2, 'Checkout dish and order tables must both use InnoDB transactions.');
 
 $successfulCheckout = app_place_customer_order($db, $userId, [
-    ['d_id' => $dishId, 'quantity' => 2],
+    ['d_id' => $dishId, 'quantity' => 2, 'title' => 'Forged Client Dish', 'price' => 0.01],
 ], $restaurantId);
 assert_true($successfulCheckout === 'placed', 'A valid checkout should place its order rows.');
+$checkoutVerification = mysqli_prepare($db, 'SELECT title, price, quantity FROM users_orders WHERE u_id = ? ORDER BY o_id DESC LIMIT 1');
+mysqli_stmt_bind_param($checkoutVerification, 'i', $userId);
+assert_true(mysqli_stmt_execute($checkoutVerification), 'Unable to verify server-calculated checkout values.');
+mysqli_stmt_bind_result($checkoutVerification, $savedCheckoutTitle, $savedCheckoutPrice, $savedCheckoutQuantity);
+assert_true(mysqli_stmt_fetch($checkoutVerification), 'The successful checkout row could not be loaded.');
+assert_true($savedCheckoutTitle === $dishTitle && (float) $savedCheckoutPrice === 12.50 && (int) $savedCheckoutQuantity === 2, 'Checkout must ignore client-supplied dish title and price and use the current database values.');
+mysqli_stmt_close($checkoutVerification);
 
 function count_customer_orders_by_title(mysqli $db, int $userId, string $title): int
 {
