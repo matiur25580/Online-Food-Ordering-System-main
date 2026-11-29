@@ -11,7 +11,10 @@ $csrfToken = app_csrf_token();
 
 $stmt = mysqli_prepare(
     $db,
-    'SELECT o_id, title, quantity, price, status, date FROM users_orders WHERE u_id = ? ORDER BY date DESC, o_id DESC'
+    'SELECT o.o_id, o.title, o.quantity, o.price, o.status, o.date, r.title AS restaurant_title
+     FROM users_orders AS o
+     LEFT JOIN restaurant AS r ON r.rs_id = o.rs_id
+     WHERE o.u_id = ? ORDER BY o.date DESC, o.o_id DESC'
 );
 $orders = [];
 $orderLoadFailed = false;
@@ -127,12 +130,13 @@ function customer_order_status(?string $status): array
             <?php else: ?>
                 <div class="table-responsive">
                     <table class="table table-bordered table-hover">
-                        <thead><tr><th>Item</th><th>Quantity</th><th>Price</th><th>Status</th><th>Date</th><th>Order updates</th><th>Action</th></tr></thead>
+                        <thead><tr><th>Item</th><th>Restaurant</th><th>Quantity</th><th>Price</th><th>Status</th><th>Date</th><th>Order updates</th><th>Action</th></tr></thead>
                         <tbody>
                         <?php foreach ($orders as $order): ?>
                             <?php [$statusLabel, $statusStyle, $canCancel] = customer_order_status(isset($order['status']) ? (string) $order['status'] : null); ?>
                             <tr>
                                 <td><?php echo htmlspecialchars((string) $order['title'], ENT_QUOTES, 'UTF-8'); ?></td>
+                                <td><?php echo htmlspecialchars((string) ($order['restaurant_title'] ?? 'Legacy / unassigned'), ENT_QUOTES, 'UTF-8'); ?></td>
                                 <td><?php echo (int) $order['quantity']; ?></td>
                                 <td>$<?php echo htmlspecialchars(number_format((float) $order['price'], 2, '.', ''), ENT_QUOTES, 'UTF-8'); ?></td>
                                 <td><span class="label label-<?php echo htmlspecialchars($statusStyle, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($statusLabel, ENT_QUOTES, 'UTF-8'); ?></span></td>

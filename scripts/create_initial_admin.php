@@ -26,7 +26,6 @@ if (!is_string($username) || !preg_match('/^[A-Za-z0-9_.-]{3,100}$/', $username)
     exit(1);
 }
 
-$lockName = 'online_food_initial_admin_bootstrap';
 $lockResult = mysqli_query($db, "SELECT GET_LOCK('online_food_initial_admin_bootstrap', 10) AS acquired");
 $lockRow = $lockResult ? mysqli_fetch_assoc($lockResult) : null;
 if ((int) ($lockRow['acquired'] ?? 0) !== 1) {

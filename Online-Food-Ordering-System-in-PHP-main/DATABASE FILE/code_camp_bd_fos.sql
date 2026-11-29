@@ -34,7 +34,7 @@ CREATE TABLE `admin` (
   `email` varchar(222) NOT NULL,
   `code` varchar(222) NOT NULL,
   `date` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `admin`
@@ -55,7 +55,7 @@ CREATE TABLE `dishes` (
   `slogan` varchar(222) NOT NULL,
   `price` decimal(10,2) NOT NULL,
   `img` varchar(222) NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `dishes`
@@ -91,7 +91,7 @@ CREATE TABLE `remark` (
   `status` varchar(255) NOT NULL,
   `remark` mediumtext NOT NULL,
   `remarkDate` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
 
@@ -112,7 +112,7 @@ CREATE TABLE `restaurant` (
   `address` text NOT NULL,
   `image` text NOT NULL,
   `date` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `restaurant`
@@ -134,7 +134,7 @@ CREATE TABLE `res_category` (
   `c_id` int NOT NULL,
   `c_name` varchar(222) NOT NULL,
   `date` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `res_category`
@@ -163,7 +163,7 @@ CREATE TABLE `users` (
   `address` text NOT NULL,
   `status` int NOT NULL DEFAULT '1',
   `date` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
 
@@ -174,12 +174,13 @@ CREATE TABLE `users` (
 CREATE TABLE `users_orders` (
   `o_id` int NOT NULL,
   `u_id` int NOT NULL,
+  `rs_id` int DEFAULT NULL,
   `title` varchar(222) NOT NULL,
   `quantity` int NOT NULL,
   `price` decimal(10,2) NOT NULL,
   `status` varchar(222) DEFAULT NULL,
   `date` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Indexes for dumped tables
@@ -190,25 +191,29 @@ CREATE TABLE `users_orders` (
 --
 ALTER TABLE `admin`
   ADD PRIMARY KEY (`adm_id`),
-  ADD UNIQUE KEY `uq_admin_username` (`username`);
+  ADD UNIQUE KEY `uq_admin_username` (`username`),
+  ADD UNIQUE KEY `uq_admin_email` (`email`);
 
 --
 -- Indexes for table `dishes`
 --
 ALTER TABLE `dishes`
-  ADD PRIMARY KEY (`d_id`);
+  ADD PRIMARY KEY (`d_id`),
+  ADD KEY `idx_dishes_restaurant` (`rs_id`);
 
 --
 -- Indexes for table `remark`
 --
 ALTER TABLE `remark`
-  ADD PRIMARY KEY (`id`);
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_remark_order_history` (`frm_id`, `remarkDate`, `id`);
 
 --
 -- Indexes for table `restaurant`
 --
 ALTER TABLE `restaurant`
-  ADD PRIMARY KEY (`rs_id`);
+  ADD PRIMARY KEY (`rs_id`),
+  ADD KEY `idx_restaurant_category` (`c_id`);
 
 --
 -- Indexes for table `res_category`
@@ -220,17 +225,21 @@ ALTER TABLE `res_category`
 -- Indexes for table `users`
 --
 ALTER TABLE `users`
-  ADD PRIMARY KEY (`u_id`);
+  ADD PRIMARY KEY (`u_id`),
+  ADD UNIQUE KEY `uq_users_username` (`username`),
+  ADD UNIQUE KEY `uq_users_email` (`email`);
 
 --
 -- Indexes for table `users_orders`
 --
 ALTER TABLE `users_orders`
-  ADD PRIMARY KEY (`o_id`);
+  ADD PRIMARY KEY (`o_id`),
+  ADD KEY `idx_users_orders_customer_date` (`u_id`, `date`, `o_id`),
+  ADD KEY `idx_orders_restaurant_date` (`rs_id`, `date`, `o_id`);
 
 --
 -- AUTO_INCREMENT for dumped tables
---
+
 
 --
 -- AUTO_INCREMENT for table `admin`
@@ -273,6 +282,30 @@ ALTER TABLE `users`
 --
 ALTER TABLE `users_orders`
   MODIFY `o_id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=23;
+-- Enforce the relationships after all referenced primary keys exist.
+ALTER TABLE `restaurant`
+  ADD CONSTRAINT `fk_restaurant_category`
+  FOREIGN KEY (`c_id`) REFERENCES `res_category` (`c_id`)
+  ON UPDATE CASCADE ON DELETE RESTRICT;
+
+ALTER TABLE `dishes`
+  ADD CONSTRAINT `fk_dishes_restaurant`
+  FOREIGN KEY (`rs_id`) REFERENCES `restaurant` (`rs_id`)
+  ON UPDATE CASCADE ON DELETE RESTRICT;
+
+ALTER TABLE `users_orders`
+  ADD CONSTRAINT `fk_orders_customer`
+  FOREIGN KEY (`u_id`) REFERENCES `users` (`u_id`)
+  ON UPDATE CASCADE ON DELETE RESTRICT,
+  ADD CONSTRAINT `fk_orders_restaurant`
+  FOREIGN KEY (`rs_id`) REFERENCES `restaurant` (`rs_id`)
+  ON UPDATE CASCADE ON DELETE RESTRICT;
+
+ALTER TABLE `remark`
+  ADD CONSTRAINT `fk_remark_order`
+  FOREIGN KEY (`frm_id`) REFERENCES `users_orders` (`o_id`)
+  ON UPDATE CASCADE ON DELETE RESTRICT;
+
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;

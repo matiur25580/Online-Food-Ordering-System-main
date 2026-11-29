@@ -62,9 +62,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit'])) {
                 if (mysqli_stmt_execute($stmt)) {
                     $success = '<div class="alert alert-success">Dish updated successfully.</div>';
                 } else {
+                    $errorNumber = mysqli_stmt_errno($stmt);
                     if ($newImage !== null) @unlink(__DIR__ . '/Res_img/dishes/' . $newImage);
-                    error_log('Dish update failed: ' . mysqli_stmt_error($stmt));
-                    $error = '<div class="alert alert-danger">Unable to update the dish. Please try again.</div>';
+                    error_log('Dish update failed with database error ' . $errorNumber);
+                    $error = $errorNumber === 1452
+                        ? '<div class="alert alert-danger">The selected restaurant no longer exists. Refresh the page and choose an available restaurant.</div>'
+                        : '<div class="alert alert-danger">Unable to update the dish. Please try again.</div>';
                 }
                 mysqli_stmt_close($stmt);
             }

@@ -180,6 +180,7 @@ require_once __DIR__ . "/../connection/connect.php";
                                                         <thead class="thead-dark">
                                                             <tr>
                                                                 <th>User</th>
+                                                                <th>Restaurant</th>
                                                                 <th>Title</th>
                                                                 <th>Quantity</th>
                                                                 <th>Price</th>
@@ -194,16 +195,18 @@ require_once __DIR__ . "/../connection/connect.php";
 <?php
 $orderQuery = mysqli_query(
     $db,
-    'SELECT o.o_id, o.title, o.quantity, o.price, u.address AS address, o.status, o.date, u.username
+    'SELECT o.o_id, o.title, o.quantity, o.price, u.address AS address, o.status, o.date, u.username,
+            r.title AS restaurant_title
      FROM users_orders AS o
      INNER JOIN users AS u ON u.u_id = o.u_id
+     LEFT JOIN restaurant AS r ON r.rs_id = o.rs_id
      ORDER BY o.o_id DESC'
 );
 if (!$orderQuery) {
     error_log('Admin order list query failed: ' . mysqli_error($db));
-    echo '<tr><td colspan="8">Unable to load orders right now.</td></tr>';
+    echo '<tr><td colspan="9">Unable to load orders right now.</td></tr>';
 } elseif (mysqli_num_rows($orderQuery) === 0) {
-    echo '<tr><td colspan="8"><center>No orders found.</center></td></tr>';
+    echo '<tr><td colspan="9"><center>No orders found.</center></td></tr>';
 } else {
     $statusLabels = [
         '' => 'Dispatch',
@@ -221,6 +224,7 @@ if (!$orderQuery) {
         $style = $status === 'closed' ? 'primary' : (($status === 'rejected') ? 'danger' : (($status === 'in process') ? 'warning' : 'info'));
         echo '<tr>';
         echo '<td>' . admin_html_escape($order['username']) . '</td>';
+        echo '<td>' . admin_html_escape($order['restaurant_title'] ?? 'Legacy / unassigned') . '</td>';
         echo '<td>' . admin_html_escape($order['title']) . '</td>';
         echo '<td>' . (int) $order['quantity'] . '</td>';
         echo '<td>$' . admin_html_escape(number_format((float) $order['price'], 2, '.', '')) . '</td>';

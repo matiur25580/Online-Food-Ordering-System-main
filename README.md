@@ -42,6 +42,7 @@ The shared connection is in `Online-Food-Ordering-System-in-PHP-main/connection/
 - Use a dedicated least-privilege MySQL account with a strong password outside local development. Do not deploy with the XAMPP root/blank-password defaults or commit credentials.
 - Database connection diagnostics are written to the server error log; browser responses receive a generic message.
 - Customer order history uses a parameterized query, and order cancellation requires an authenticated POST with a session CSRF token and an order-ownership check.
+- The schema uses `utf8mb4` for full Unicode text, enforces unique admin/customer login identifiers, and protects relationships between categories, restaurants, dishes, customers, orders and order remarks. New order records retain their restaurant ID, so multi-restaurant cart items remain traceable in checkout, admin order management and customer history.
 
 This is a legacy academic PHP/MySQL team project, not a verified production deployment. The documented personal contribution is the frontend home and menu UI.
 
@@ -101,6 +102,8 @@ The hardened customer and admin authentication flows share `Online-Food-Ordering
 
 The SQL seed intentionally creates **no admin account**. Do not use or restore the old demo admin credentials from earlier copies of this project.
 
+The CLI process must also receive the same `DB_HOST`, `DB_USER`, `DB_PASSWORD` and `DB_NAME` values used by the application; web-server environment settings are not automatically inherited by a separate terminal.
+
 Set these environment variables in the same terminal/session used to run PHP:
 
 - `FOOD_ADMIN_USERNAME` — 3–100 characters: letters, numbers, dot, underscore or hyphen.
@@ -115,7 +118,7 @@ php scripts/create_initial_admin.php
 
 The script is CLI-only and refuses to create an account if an admin already exists. It stores a `password_hash()` value and never prints the password. Keep the environment values out of source control and unset them after setup. The admin username has a unique database index.
 
-For an **existing database** imported before this change, back up the database, check for duplicate admin usernames, and apply `Online-Food-Ordering-System-in-PHP-main/DATABASE FILE/migrations/001_admin_username_unique.sql` once before running the bootstrap script (only if no admin account exists). Existing admin accounts remain intact; successful legacy MD5 logins are upgraded by the login flow.
+For an **existing database** imported before these changes, back up the database and review the preflight queries at the top of each migration. Resolve duplicate admin usernames before applying `001_admin_username_unique.sql`; resolve duplicate admin email/customer usernames/emails and orphaned relationship rows before applying `002_relational_integrity.sql`. Apply each migration once. The second migration adds Unicode support, unique admin/customer identities, category/restaurant/menu/customer/order relationships, and restaurant attribution to order records. It backfills only legacy orders whose title maps to exactly one restaurant; ambiguous or unmatched historical orders remain explicitly unassigned. New orders retain the restaurant ID through checkout, admin order management and customer history. Existing admin accounts remain intact; successful legacy MD5 logins are upgraded by the login flow.
 
 ## Product Gallery
 

@@ -30,8 +30,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit'])) {
     $closing = trim((string) ($_POST['c_hr'] ?? ''));
     $days = trim((string) ($_POST['o_days'] ?? ''));
     $address = trim((string) ($_POST['address'] ?? ''));
-    if (!$categoryId || $title === '' || mb_strlen($title) > 150 || !filter_var($email, FILTER_VALIDATE_EMAIL) ||
-        $phone === '' || mb_strlen($phone) > 30 || !filter_var($url, FILTER_VALIDATE_URL) ||
+    $parsedUrl = filter_var($url, FILTER_VALIDATE_URL) ? parse_url($url) : false;
+    $urlScheme = is_array($parsedUrl) ? strtolower((string) ($parsedUrl['scheme'] ?? '')) : '';
+    if (!$categoryId || $title === '' || mb_strlen($title) > 150 ||
+        !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 222 ||
+        $phone === '' || mb_strlen($phone) > 30 || strlen($url) > 222 ||
+        !in_array($urlScheme, ['http', 'https'], true) ||
         $opening === '' || $closing === '' || $days === '' || $address === '' || mb_strlen($address) > 500) {
         $error = '<div class="alert alert-danger">Enter valid restaurant details.</div>';
     } else {
@@ -67,9 +71,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit'])) {
                 if (mysqli_stmt_execute($stmt)) {
                     $success = '<div class="alert alert-success">Restaurant updated successfully.</div>';
                 } else {
+                    $errorNumber = mysqli_stmt_errno($stmt);
                     if ($newImage !== null) @unlink(__DIR__ . '/Res_img/' . $newImage);
-                    error_log('Restaurant update failed: ' . mysqli_stmt_error($stmt));
-                    $error = '<div class="alert alert-danger">Unable to update the restaurant. Please try again.</div>';
+                    error_log('Restaurant update failed with database error ' . $errorNumber);
+                    $error = $errorNumber === 1452
+                        ? '<div class="alert alert-danger">The selected category no longer exists. Refresh the page and choose an available category.</div>'
+                        : '<div class="alert alert-danger">Unable to update the restaurant. Please try again.</div>';
                 }
                 mysqli_stmt_close($stmt);
             }
