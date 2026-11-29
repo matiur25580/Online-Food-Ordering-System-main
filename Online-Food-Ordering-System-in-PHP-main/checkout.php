@@ -33,7 +33,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         exit('Unable to place your order right now.');
     }
 
-    $dishQuery = mysqli_prepare($db, 'SELECT title, price, rs_id FROM dishes WHERE d_id = ? LIMIT 1');
+    $dishQuery = mysqli_prepare($db, 'SELECT title, price, rs_id FROM dishes WHERE d_id = ? LIMIT 1 FOR UPDATE');
     $orderInsert = mysqli_prepare($db, 'INSERT INTO users_orders (u_id, title, quantity, price) VALUES (?, ?, ?, ?)');
     if (!$dishQuery || !$orderInsert) {
         mysqli_rollback($db);
