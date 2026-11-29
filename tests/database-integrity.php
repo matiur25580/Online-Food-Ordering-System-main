@@ -326,6 +326,9 @@ ALTER TABLE `dishes`
 ALTER TABLE `users_orders`
   ADD CONSTRAINT `fk_orders_customer`
   FOREIGN KEY (`u_id`) REFERENCES `users` (`u_id`)
+  ON UPDATE CASCADE ON DELETE RESTRICT,
+  ADD CONSTRAINT `fk_orders_restaurant`
+  FOREIGN KEY (`rs_id`) REFERENCES `restaurant` (`rs_id`)
   ON UPDATE CASCADE ON DELETE RESTRICT;
 
 ALTER TABLE `remark`
